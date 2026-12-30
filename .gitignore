@@ -1,11 +1,11 @@
 # Build outputs
-n210-gemini
-unit_tests
+/n210-gemini
+/unit_tests
 *.o
 *.d
-dist/
-*.deb
-*.tar.gz
+/dist/
+/*.deb
+/*.tar.gz
 *.tmp
 *~
 .DS_Store
