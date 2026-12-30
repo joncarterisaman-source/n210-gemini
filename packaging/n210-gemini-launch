@@ -1,0 +1,159 @@
+#!/bin/sh
+set -eu
+
+SELF="$0"
+TMUX_SOCKET="n210-gemini"
+SESSION_NAME="n210"
+
+resolve_self() {
+    p="$SELF"
+    case "$p" in
+        */*) ;;
+        *)
+            found=$(command -v "$p" 2>/dev/null || true)
+            if [ -n "$found" ]; then
+                p="$found"
+            fi
+            ;;
+    esac
+    if command -v readlink >/dev/null 2>&1; then
+        rp=$(readlink -f "$p" 2>/dev/null || true)
+        if [ -n "$rp" ]; then
+            p="$rp"
+        fi
+    fi
+    printf '%s\n' "$p"
+}
+
+SELF_REAL=$(resolve_self)
+SELF_DIR=$(CDPATH= cd -- "$(dirname -- "$SELF_REAL")" && pwd)
+
+find_bin() {
+    if [ -x "$SELF_DIR/n210-gemini" ]; then
+        printf '%s\n' "$SELF_DIR/n210-gemini"
+        return 0
+    fi
+    if command -v n210-gemini >/dev/null 2>&1; then
+        command -v n210-gemini
+        return 0
+    fi
+    if [ -x "$SELF_DIR/../n210-gemini" ]; then
+        printf '%s\n' "$SELF_DIR/../n210-gemini"
+        return 0
+    fi
+    return 1
+}
+
+find_tmux_conf() {
+    for p in \
+        "$SELF_DIR/../share/n210-gemini/tmux.conf" \
+        "/usr/local/share/n210-gemini/tmux.conf" \
+        "/usr/share/n210-gemini/tmux.conf" \
+        "$SELF_DIR/tmux.conf" \
+        "$SELF_DIR/../packaging/tmux.conf"
+    do
+        if [ -f "$p" ]; then
+            printf '%s\n' "$p"
+            return 0
+        fi
+    done
+    return 1
+}
+
+run_tmux_session() {
+    FORCE_NEW=0
+    if [ "${1:-}" = "--new" ]; then
+        FORCE_NEW=1
+        shift
+    fi
+
+    APP_BIN=$(find_bin) || {
+        echo "Помилка: бінарний файл n210-gemini не знайдено." >&2
+        exit 1
+    }
+    TMUX_CONF=$(find_tmux_conf) || {
+        echo "Помилка: tmux.conf не знайдено." >&2
+        exit 1
+    }
+
+    if ! command -v tmux >/dev/null 2>&1; then
+        echo "Попередження: tmux не знайдено, запуск у одиночному режимі." >&2
+        exec "$APP_BIN" "$@"
+    fi
+
+    # Attach to existing session unless --new was explicitly requested
+    if [ "$FORCE_NEW" -eq 0 ] && tmux -L "$TMUX_SOCKET" has-session -t "$SESSION_NAME" 2>/dev/null; then
+        tmux -L "$TMUX_SOCKET" attach-session -t "$SESSION_NAME" || true
+        return 0
+    fi
+
+    if [ "$FORCE_NEW" -eq 1 ]; then
+        tmux -L "$TMUX_SOCKET" kill-session -t "$SESSION_NAME" >/dev/null 2>&1 || true
+    fi
+
+    # Start right pane (interactive bash with stty -ixon)
+    USER_SHELL="${SHELL:-/bin/bash}"
+    tmux -L "$TMUX_SOCKET" -f "$TMUX_CONF" new-session -d -s "$SESSION_NAME" \
+        sh -c 'stty -ixon 2>/dev/null || true; exec "$1" -i' sh "$USER_SHELL"
+
+    TERM_PANE_ID=$(tmux -L "$TMUX_SOCKET" display-message -p -t "${SESSION_NAME}:0.0" '#{pane_id}')
+
+    # Split horizontally before right pane -> left pane runs n210-gemini with N210_TERM_PANE
+    tmux -L "$TMUX_SOCKET" split-window -h -b -l 50% -t "${SESSION_NAME}:0.0" \
+        -e "N210_TERM_PANE=$TERM_PANE_ID" \
+        -e "N210_TMUX_SOCKET=$TMUX_SOCKET" \
+        sh -c 'app="$1"; sock="$2"; sess="$3"; shift 3; "$app" "$@"; rc=$?; tmux -L "$sock" kill-session -t "$sess" >/dev/null 2>&1 || true; exit $rc' \
+        sh "$APP_BIN" "$TMUX_SOCKET" "$SESSION_NAME" "$@"
+
+    # Focus left chat pane
+    tmux -L "$TMUX_SOCKET" select-pane -t "${SESSION_NAME}:0.0"
+
+    # Attach cleanly
+    tmux -L "$TMUX_SOCKET" attach-session -t "$SESSION_NAME" || true
+}
+
+if [ "${1:-}" = "--inside-tmux" ]; then
+    shift
+    run_tmux_session "$@"
+    exit 0
+fi
+
+# TTY fallback when $DISPLAY is unset
+if [ -z "${DISPLAY:-}" ]; then
+    run_tmux_session "$@"
+    exit 0
+fi
+
+# X11 launcher: prefer xterm -> stterm -> roxterm
+if command -v xterm >/dev/null 2>&1; then
+    FONT_OPT="DejaVu Sans Mono"
+    FONT_SZ="9"
+    if command -v fc-list >/dev/null 2>&1; then
+        if fc-list : family 2>/dev/null | grep -qi "^Terminus"; then
+            FONT_OPT="Terminus"
+            FONT_SZ="10"
+        fi
+    fi
+    exec xterm \
+        -class N210Gemini \
+        -name N210Gemini \
+        -title "N210 Gemini" \
+        -tn xterm-256color \
+        -u8 \
+        -xrm 'XTerm*metaSendsEscape: true' \
+        -xrm 'XTerm*altSendsEscape: true' \
+        -xrm 'XTerm*eightBitInput: false' \
+        -xrm 'XTerm*bellIsUrgent: false' \
+        -bg '#0c0e12' \
+        -fg '#e4e7eb' \
+        +sb -b 0 -bw 0 \
+        -fa "$FONT_OPT" -fs "$FONT_SZ" \
+        -e "$SELF_REAL" --inside-tmux "$@"
+elif command -v stterm >/dev/null 2>&1; then
+    exec stterm -c N210Gemini -t "N210 Gemini" -e "$SELF_REAL" --inside-tmux "$@"
+elif command -v roxterm >/dev/null 2>&1; then
+    exec roxterm --separate --hide-menubar --title="N210 Gemini" -e "$SELF_REAL" --inside-tmux "$@"
+else
+    # Last resort: run directly in current terminal if invoked from one
+    run_tmux_session "$@"
+fi

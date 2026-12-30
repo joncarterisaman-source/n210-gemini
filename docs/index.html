@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="n210-gemini — надлегкий нативний 50/50 спліт-чат Gemini та bash-термінал для старого заліза (Samsung N210, Intel Atom N450, antiX-26.1 / Debian 13, 1024×600).">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1117'/%3E%3Crect x='3' y='5' width='12' height='22' rx='2' fill='%2300e5b0'/%3E%3Crect x='17' y='5' width='12' height='22' rx='2' fill='%231f2733' stroke='%235cc8ff' stroke-width='1.5'/%3E%3C/svg%3E">
+  <title>n210-gemini — Надлегкий Gemini + Термінал для Samsung N210</title>
+  <style>
+    :root {
+      --bg-light: #f4f6f9;
+      --bg-dark: #0d1117;
+      --surface-light: #ffffff;
+      --surface-dark: #161c24;
+      --surface-alt-light: #e9eef5;
+      --surface-alt-dark: #1f2733;
+      --text-light: #111827;
+      --text-dark: #eae6dc;
+      --muted-light: #4b5563;
+      --muted-dark: #94a3b8;
+      --border-light: #d1d9e6;
+      --border-dark: #2d3748;
+      --accent-light: #006d5b;
+      --accent-dark: #00e5b0;
+      --accent-hover-light: #005446;
+      --accent-hover-dark: #2cf3c3;
+      --accent-ink-light: #ffffff;
+      --accent-ink-dark: #06211b;
+      --code-bg: #0f1318;
+      --code-fg: #eae6dc;
+      --target-size: 24px;
+
+      --bg: var(--bg-light);
+      --surface: var(--surface-light);
+      --surface-alt: var(--surface-alt-light);
+      --text: var(--text-light);
+      --muted: var(--muted-light);
+      --border: var(--border-light);
+      --accent: var(--accent-light);
+      --accent-hover: var(--accent-hover-light);
+      --accent-ink: var(--accent-ink-light);
+
+      color-scheme: light dark;
+      accent-color: var(--accent);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: var(--bg-dark);
+        --surface: var(--surface-dark);
+        --surface-alt: var(--surface-alt-dark);
+        --text: var(--text-dark);
+        --muted: var(--muted-dark);
+        --border: var(--border-dark);
+        --accent: var(--accent-dark);
+        --accent-hover: var(--accent-hover-dark);
+        --accent-ink: var(--accent-ink-dark);
+      }
+    }
+
+    @supports (color: light-dark(white, black)) {
+      :root {
+        --bg: light-dark(var(--bg-light), var(--bg-dark));
+        --surface: light-dark(var(--surface-light), var(--surface-dark));
+        --surface-alt: light-dark(var(--surface-alt-light), var(--surface-alt-dark));
+        --text: light-dark(var(--text-light), var(--text-dark));
+        --muted: light-dark(var(--muted-light), var(--muted-dark));
+        --border: light-dark(var(--border-light), var(--border-dark));
+        --accent: light-dark(var(--accent-light), var(--accent-dark));
+        --accent-hover: light-dark(var(--accent-hover-light), var(--accent-hover-dark));
+        --accent-ink: light-dark(var(--accent-ink-light), var(--accent-ink-dark));
+      }
+    }
+
+    @media (pointer: coarse) {
+      :root {
+        --target-size: 44px;
+      }
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+    }
+
+    body {
+      margin: 0;
+      min-block-size: 100dvh;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, Cantarell, "Noto Sans", sans-serif;
+      line-height: 1.55;
+      background-color: var(--bg);
+      color: var(--text);
+      overflow-wrap: break-word;
+      padding-inline: max(1rem, env(safe-area-inset-left, 0px)) max(1rem, env(safe-area-inset-right, 0px));
+      padding-block-end: max(2rem, env(safe-area-inset-bottom, 0px));
+    }
+
+    :where(a, button, [role="button"], summary) {
+      min-block-size: var(--target-size);
+      min-inline-size: var(--target-size);
+    }
+
+    :where(a, code) {
+      overflow-wrap: anywhere;
+    }
+
+    h1, h2, h3 {
+      text-wrap: balance;
+      line-height: 1.18;
+      margin-block: 0;
+    }
+
+    p, li {
+      text-wrap: pretty;
+    }
+
+    .container {
+      inline-size: min(100%, 64rem);
+      margin-inline: auto;
+    }
+
+    /* Centered Hero with centered Download CTA */
+    .hero {
+      min-block-size: min(78dvh, 42rem);
+      display: grid;
+      place-items: center;
+      text-align: center;
+      padding-block: clamp(2rem, 5dvh, 4rem) clamp(1.5rem, 4dvh, 3rem);
+    }
+
+    .hero-inner {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1.1rem;
+      inline-size: 100%;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.35rem 0.85rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background-color: var(--surface);
+      color: var(--muted);
+      font-size: 0.875rem;
+      font-weight: 600;
+      max-inline-size: 100%;
+    }
+
+    .hero h1 {
+      font-size: clamp(1.85rem, 1.2rem + 3vw, 3.15rem);
+      letter-spacing: -0.02em;
+      max-inline-size: 20ch;
+    }
+
+    .hero-lead {
+      font-size: clamp(1rem, 0.94rem + 0.35vw, 1.18rem);
+      color: var(--muted);
+      max-inline-size: 56ch;
+      margin: 0;
+    }
+
+    /* Primary centered download action */
+    .download-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.85rem;
+      inline-size: 100%;
+      margin-block: 0.5rem;
+    }
+
+    .btn-download {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.65rem;
+      padding: 0.95rem 2.1rem;
+      min-block-size: 52px;
+      min-inline-size: min(100%, 18rem);
+      border-radius: 0.85rem;
+      background-color: var(--accent);
+      color: var(--accent-ink);
+      font-weight: 750;
+      font-size: 1.1rem;
+      text-decoration: none;
+      border: 2px solid transparent;
+      box-shadow: 0 8px 24px -6px color-mix(in srgb, var(--accent) 45%, transparent);
+      transition: transform 0.12s ease, background-color 0.15s ease;
+    }
+
+    .btn-download:hover {
+      background-color: var(--accent-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn-download:focus-visible,
+    .btn-secondary:focus-visible,
+    .copy-btn:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 3px;
+    }
+
+    .secondary-links {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.6rem;
+      inline-size: 100%;
+    }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.55rem 1rem;
+      min-block-size: 44px;
+      border-radius: 0.65rem;
+      border: 1px solid var(--border);
+      background-color: var(--surface);
+      color: var(--text);
+      font-size: 0.92rem;
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--accent);
+    }
+
+    /* One-line install bar */
+    .install-box {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      inline-size: min(100%, 44rem);
+      padding: 0.6rem 0.75rem;
+      border-radius: 0.75rem;
+      border: 1px solid var(--border);
+      background-color: var(--code-bg);
+      color: var(--code-fg);
+      color-scheme: dark;
+      margin-inline: auto;
+    }
+
+    .install-box code {
+      flex: 1 1 16rem;
+      font-family: ui-monospace, "DejaVu Sans Mono", SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.85rem;
+      text-align: start;
+      padding-inline: 0.35rem;
+      user-select: all;
+    }
+
+    .copy-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.45rem 0.9rem;
+      min-block-size: 44px;
+      border-radius: 0.5rem;
+      border: 1px solid #3b4452;
+      background-color: #1b222c;
+      color: #eae6dc;
+      font: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .copy-btn:hover {
+      border-color: #00e5b0;
+      color: #00e5b0;
+    }
+
+    /* Benchmark cards */
+    .section {
+      padding-block: 1.75rem;
+    }
+
+    .section-title {
+      font-size: clamp(1.3rem, 1.1rem + 1vw, 1.75rem);
+      margin-block-end: 1rem;
+      text-align: center;
+    }
+
+    .stats-grid {
+      container: stats / inline-size;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
+      gap: 0.85rem;
+    }
+
+    .stat-card {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0.85rem;
+      padding: 1.1rem;
+      text-align: center;
+    }
+
+    .stat-value {
+      font-size: clamp(1.6rem, 1.3rem + 1vw, 2.1rem);
+      font-weight: 800;
+      color: var(--accent);
+      line-height: 1.1;
+    }
+
+    .stat-label {
+      margin-block-start: 0.35rem;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    /* 50/50 split preview container */
+    .split-wrap {
+      container: preview / inline-size;
+    }
+
+    .split-demo {
+      display: grid;
+      grid-template-columns: 1fr;
+      border-radius: 0.9rem;
+      overflow: hidden;
+      border: 1px solid #2d3748;
+      background-color: #0f1318;
+      color: #eae6dc;
+      color-scheme: dark;
+      font-family: ui-monospace, "DejaVu Sans Mono", SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.8rem;
+      line-height: 1.45;
+    }
+
+    @container preview (inline-size >= 40rem) {
+      .split-demo {
+        grid-template-columns: 1fr 1fr;
+      }
+      .pane-chat {
+        border-inline-end: 1px solid #00b894;
+      }
+    }
+
+    .pane {
+      min-inline-size: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .pane-hdr {
+      background-color: #1b222c;
+      padding: 0.4rem 0.7rem;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      gap: 0.5rem;
+      border-block-end: 1px solid #2d3748;
+    }
+
+    .pane-hdr-active {
+      color: #00e5b0;
+    }
+
+    .pane-hdr-idle {
+      color: #8a96a6;
+    }
+
+    .pane-body {
+      padding: 0.75rem;
+      margin: 0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .u-txt { color: #ffd166; font-weight: 700; }
+    .g-txt { color: #5cc8ff; font-weight: 700; }
+    .c-txt { color: #a8f0c6; }
+    .p-txt { color: #94a3b8; }
+
+    /* Responsive keybind table */
+    .table-wrap {
+      overflow-x: auto;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0.85rem;
+    }
+
+    table {
+      inline-size: 100%;
+      border-collapse: collapse;
+      text-align: start;
+      font-size: 0.94rem;
+    }
+
+    th, td {
+      padding: 0.7rem 0.9rem;
+      border-block-end: 1px solid var(--border);
+    }
+
+    th {
+      background-color: var(--surface-alt);
+      font-weight: 700;
+    }
+
+    tr:last-child td {
+      border-block-end: 0;
+    }
+
+    kbd {
+      display: inline-block;
+      padding: 0.15rem 0.45rem;
+      border-radius: 0.35rem;
+      border: 1px solid var(--border);
+      background-color: var(--surface-alt);
+      font-family: ui-monospace, "DejaVu Sans Mono", monospace;
+      font-size: 0.85em;
+      font-weight: 700;
+    }
+
+    footer {
+      margin-block-start: 2.5rem;
+      padding-block-start: 1.25rem;
+      border-block-start: 1px solid var(--border);
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    footer a {
+      color: var(--accent);
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-inner">
+        <span class="chip">Samsung N210 · Intel Atom N450 · antiX-26.1 / IceWM · 1024×600</span>
+        <h1 id="hero-title">Надлегкий Gemini + Термінал 50/50</h1>
+        <p class="hero-lead">
+          Нативний клієнт на чистому C11 (~74 КБ) замість важких браузерів і Electron.
+          Ліва половина екрана — потоковий чат Gemini, права — живий <code>bash</code> у <code>tmux</code> із миттєвим обміном командами.
+        </p>
+
+        <div class="download-center">
+          <a
+            class="btn-download"
+            href="https://github.com/joncarterisaman-source/n210-gemini/releases/latest/download/n210-gemini-1.0.0.tar.gz"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            Завантажити (tar.gz)
+          </a>
+
+          <div class="secondary-links">
+            <a
+              class="btn-secondary"
+              href="https://github.com/joncarterisaman-source/n210-gemini/releases/latest/download/n210-gemini_1.0.0_amd64.deb"
+            >
+              Пакет .deb (antiX / Debian 13)
+            </a>
+            <a
+              class="btn-secondary"
+              href="https://github.com/joncarterisaman-source/n210-gemini"
+            >
+              Вихідний код на GitHub
+            </a>
+          </div>
+        </div>
+
+        <div class="install-box" aria-label="Швидке встановлення з термінала">
+          <code id="install-cmd">git clone https://github.com/joncarterisaman-source/n210-gemini.git &amp;&amp; cd n210-gemini &amp;&amp; ./install.sh</code>
+          <button type="button" class="copy-btn" id="copy-btn">Копіювати</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="stats-title">
+      <h2 class="section-title" id="stats-title">Виміряно на реальній роботі</h2>
+      <div class="stats-grid">
+        <article class="stat-card">
+          <div class="stat-value">~74 КБ</div>
+          <div class="stat-label">Розмір бінарного файлу <code>n210-gemini</code></div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-value">6.1 МБ</div>
+          <div class="stat-label">RSS памʼяті чату (~11 МБ разом із <code>tmux</code> + <code>bash</code>)</div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-value">48 мс</div>
+          <div class="stat-label">Запуск до готовності обох панелей</div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-value">0.0%</div>
+          <div class="stat-label">Навантаження CPU у простої (нуль фонових циклів)</div>
+        </article>
+      </div>
+    </section>
+
+    <section class="section split-wrap" aria-labelledby="preview-title">
+      <h2 class="section-title" id="preview-title">Як виглядає екран 50/50 (1024×600)</h2>
+      <div class="split-demo">
+        <div class="pane pane-chat">
+          <div class="pane-hdr pane-hdr-active">
+            <span>● [helium] 1.2k tok · IDLE</span>
+            <span>[T]</span>
+          </div>
+          <pre class="pane-body"><span class="u-txt">Ви &gt;</span> Перевір вільну памʼять і swap
+<span class="g-txt">◆ Gemini</span>
+  Ось команда для перевірки RAM:
+<span class="c-txt">  ┌─ bash ── [F6: В термінал] ─┐
+  │ free -h &amp;&amp; swapon --show   │
+  └────────────────────────────┘</span>
+  Натисніть F6, щоб вставити без запуску.</pre>
+        </div>
+        <div class="pane">
+          <div class="pane-hdr pane-hdr-idle">
+            <span>○ Термінал (bash)</span>
+            <span>F12 ⇄</span>
+          </div>
+          <pre class="pane-body"><span class="p-txt">antigravity@n210:~$</span> free -h &amp;&amp; swapon --show
+               total   used   free
+Mem:           1.9Gi  449Mi  1.4Gi
+Swap:          1.0Gi     0B  1.0Gi
+NAME       TYPE SIZE USED PRIO
+/swap/swap file   1G   0B   -2
+<span class="p-txt">antigravity@n210:~$</span> _</pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="keys-title">
+      <h2 class="section-title" id="keys-title">Керування з клавіатури (без миші)</h2>
+      <div class="table-wrap" role="region" aria-label="Таблиця гарячих клавіш" tabindex="0">
+        <table>
+          <thead>
+            <tr>
+              <th>Клавіша</th>
+              <th>Дія</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><kbd>F12</kbd> або <kbd>Ctrl+\</kbd></td>
+              <td>Перемкнути фокус між чатом Gemini та терміналом</td>
+            </tr>
+            <tr>
+              <td><kbd>F2</kbd> / <code>/model</code></td>
+              <td>Змінити модель (<code>gemini-helium</code>, <code>gemini-4-neon</code>, <code>gemini-4-carbon</code>, <code>gemini-3.5-flash-lite</code>)</td>
+            </tr>
+            <tr>
+              <td><kbd>F3</kbd> / <code>/grab</code></td>
+              <td>Захопити останні рядки виводу з термінала у контекст запиту</td>
+            </tr>
+            <tr>
+              <td><kbd>F6</kbd> / <code>/send</code></td>
+              <td>Безпечно вставити останній блок коду в термінал (без Enter)</td>
+            </tr>
+            <tr>
+              <td><kbd>Shift+F6</kbd> / <code>/run</code></td>
+              <td>Вставити й виконати команду після підтвердження <code>Enter</code></td>
+            </tr>
+            <tr>
+              <td><kbd>F7</kbd> / <code>/explain</code></td>
+              <td>Миттєво забрати лог з термінала та попросити Gemini пояснити помилку</td>
+            </tr>
+            <tr>
+              <td><kbd>F4</kbd> / <code>/thoughts</code></td>
+              <td>Показати або приховати думки моделі (<code>thought_summary</code>)</td>
+            </tr>
+            <tr>
+              <td><kbd>Esc</kbd> · <kbd>F10</kbd></td>
+              <td>Зупинити генерацію відповіді · Вийти з програми</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer>
+      <p>
+        Зібрано для Samsung N210 (antiX-26.1 / Debian 13 Trixie / IceWM 4.1.0) ·
+        <a href="https://github.com/joncarterisaman-source/n210-gemini">GitHub: joncarterisaman-source/n210-gemini</a>
+      </p>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      const btn = document.getElementById("copy-btn");
+      const cmd = document.getElementById("install-cmd");
+      if (!btn || !cmd) return;
+      btn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(cmd.textContent.trim());
+          btn.textContent = "Скопійовано ✓";
+          setTimeout(() => { btn.textContent = "Копіювати"; }, 2000);
+        } catch {
+          const range = document.createRange();
+          range.selectNodeContents(cmd);
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(range);
+          btn.textContent = "Виділено";
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

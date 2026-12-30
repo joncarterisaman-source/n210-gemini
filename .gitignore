@@ -1,0 +1,12 @@
+# Build outputs
+n210-gemini
+unit_tests
+*.o
+*.d
+dist/
+*.deb
+*.tar.gz
+*.tmp
+*~
+.DS_Store
+tests/__pycache__/
