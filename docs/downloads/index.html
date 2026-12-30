@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f4f6f9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)">
+  <meta name="description" content="Пакети для завантаження n210-gemini v1.0.0 (.tar.gz та .deb) і контрольні суми SHA-256.">
+  <title>Завантаження — n210-gemini v1.0.0</title>
+  <style>
+    :root {
+      --bg-light: #f4f6f9;
+      --bg-dark: #0d1117;
+      --surface-light: #ffffff;
+      --surface-dark: #161c24;
+      --surface-alt-light: #e9eef5;
+      --surface-alt-dark: #1f2733;
+      --text-light: #111827;
+      --text-dark: #eae6dc;
+      --muted-light: #4b5563;
+      --muted-dark: #94a3b8;
+      --border-light: #d1d9e6;
+      --border-dark: #2d3748;
+      --accent-light: #006d5b;
+      --accent-dark: #00e5b0;
+      --accent-hover-light: #005446;
+      --accent-hover-dark: #2cf3c3;
+      --accent-ink-light: #ffffff;
+      --accent-ink-dark: #06211b;
+      --target-size: 24px;
+
+      --bg: var(--bg-light);
+      --surface: var(--surface-light);
+      --surface-alt: var(--surface-alt-light);
+      --text: var(--text-light);
+      --muted: var(--muted-light);
+      --border: var(--border-light);
+      --accent: var(--accent-light);
+      --accent-hover: var(--accent-hover-light);
+      --accent-ink: var(--accent-ink-light);
+
+      color-scheme: light dark;
+      accent-color: var(--accent);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: var(--bg-dark);
+        --surface: var(--surface-dark);
+        --surface-alt: var(--surface-alt-dark);
+        --text: var(--text-dark);
+        --muted: var(--muted-dark);
+        --border: var(--border-dark);
+        --accent: var(--accent-dark);
+        --accent-hover: var(--accent-hover-dark);
+        --accent-ink: var(--accent-ink-dark);
+      }
+    }
+
+    @supports (color: light-dark(white, black)) {
+      :root {
+        --bg: light-dark(var(--bg-light), var(--bg-dark));
+        --surface: light-dark(var(--surface-light), var(--surface-dark));
+        --surface-alt: light-dark(var(--surface-alt-light), var(--surface-alt-dark));
+        --text: light-dark(var(--text-light), var(--text-dark));
+        --muted: light-dark(var(--muted-light), var(--muted-dark));
+        --border: light-dark(var(--border-light), var(--border-dark));
+        --accent: light-dark(var(--accent-light), var(--accent-dark));
+        --accent-hover: light-dark(var(--accent-hover-light), var(--accent-hover-dark));
+        --accent-ink: light-dark(var(--accent-ink-light), var(--accent-ink-dark));
+      }
+    }
+
+    @media (pointer: coarse) {
+      :root {
+        --target-size: 44px;
+      }
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-block-size: 100dvh;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, Cantarell, "Noto Sans", sans-serif;
+      line-height: 1.55;
+      background-color: var(--bg);
+      color: var(--text);
+      overflow-wrap: break-word;
+      padding-inline: max(1rem, env(safe-area-inset-left, 0px)) max(1rem, env(safe-area-inset-right, 0px));
+      padding-block: clamp(1.5rem, 4dvh, 2.5rem) max(2rem, env(safe-area-inset-bottom, 0px));
+    }
+
+    .container {
+      inline-size: min(100%, 52rem);
+      margin-inline: auto;
+    }
+
+    header {
+      margin-block-end: 1.5rem;
+    }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      min-block-size: var(--target-size);
+      color: var(--accent);
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .back-link:hover {
+      text-decoration: underline;
+    }
+
+    h1, h2 {
+      text-wrap: balance;
+      line-height: 1.2;
+      margin-block: 0.5rem 0.75rem;
+    }
+
+    h1 {
+      font-size: clamp(1.5rem, 1.15rem + 1.8vw, 2.25rem);
+    }
+
+    p {
+      text-wrap: pretty;
+      color: var(--muted);
+    }
+
+    :where(a, code) {
+      overflow-wrap: anywhere;
+    }
+
+    :not(pre) > code {
+      font-family: ui-monospace, "DejaVu Sans Mono", SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.9em;
+      padding: 0.1em 0.35em;
+      border-radius: 0.3rem;
+      background: var(--surface-alt);
+    }
+
+    .file-list {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1rem;
+      list-style: none;
+      padding: 0;
+      margin-block: 1.25rem;
+    }
+
+    .file-card {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0.85rem;
+      padding: 1.1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+
+    .file-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+    }
+
+    .file-title {
+      font-weight: 700;
+      font-size: 1.05rem;
+    }
+
+    .file-meta {
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .btn-dl {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-block-size: 44px;
+      padding: 0.55rem 1.1rem;
+      border-radius: 0.6rem;
+      background-color: var(--accent);
+      color: var(--accent-ink);
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .btn-dl:hover {
+      background-color: var(--accent-hover);
+    }
+
+    .btn-dl:focus-visible,
+    .back-link:focus-visible,
+    footer a:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 3px;
+    }
+
+    .hash-line {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin: 0;
+    }
+
+    pre {
+      margin: 0.75rem 0 0;
+      padding: 0.85rem 1rem;
+      border-radius: 0.75rem;
+      border: 1px solid var(--border);
+      background-color: #0f1318;
+      color: #eae6dc;
+      color-scheme: dark;
+      font-family: ui-monospace, "DejaVu Sans Mono", SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.84rem;
+      overflow-x: auto;
+    }
+
+    footer {
+      margin-block-start: 2rem;
+      padding-block-start: 1rem;
+      border-block-start: 1px solid var(--border);
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    footer a {
+      color: var(--accent);
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <a class="back-link" href="../">&larr; Повернутися на головну сторінку</a>
+      <h1>Завантаження n210-gemini v1.0.0</h1>
+      <p>Офіційні архіви релізу для Samsung N210 (antiX-26.1 / Debian 13 Trixie) та контрольні суми SHA-256.</p>
+    </header>
+
+    <main>
+      <ul class="file-list">
+        <li class="file-card">
+          <div class="file-head">
+            <div>
+              <div class="file-title"><code>n210-gemini-1.0.0.tar.gz</code></div>
+              <div class="file-meta">62 КБ (63&nbsp;230 байт) · Вихідний код + <code>install.sh</code> (32-bit і 64-bit, Atom N450)</div>
+            </div>
+            <a class="btn-dl" href="./n210-gemini-1.0.0.tar.gz" download="n210-gemini-1.0.0.tar.gz">Завантажити .tar.gz</a>
+          </div>
+          <p class="hash-line">SHA-256: <code>8adbff3af4658aa508d1fd0196fba679db4893d6367c3025d4dd25721dc441c9</code></p>
+        </li>
+
+        <li class="file-card">
+          <div class="file-head">
+            <div>
+              <div class="file-title"><code>n210-gemini_1.0.0_amd64.deb</code></div>
+              <div class="file-meta">34 КБ (34&nbsp;732 байти) · Готовий пакет Debian / antiX (лише 64-bit <code>amd64</code>)</div>
+            </div>
+            <a class="btn-dl" href="./n210-gemini_1.0.0_amd64.deb" download="n210-gemini_1.0.0_amd64.deb">Завантажити .deb</a>
+          </div>
+          <p class="hash-line">SHA-256: <code>d3dc637b629cd01a780609eddd9cacc9c8323776e5c163e3e1bf8b969bbd8174</code></p>
+        </li>
+      </ul>
+
+      <section aria-labelledby="verify-title">
+        <h2 id="verify-title">Перевірка цілісності (SHA-256)</h2>
+        <p>Файл контрольних сум: <a href="./SHA256SUMS"><code>SHA256SUMS</code></a></p>
+        <pre><code>sha256sum -c SHA256SUMS</code></pre>
+      </section>
+    </main>
+
+    <footer>
+      <a href="../">n210-gemini</a> ·
+      <a href="https://github.com/joncarterisaman-source/n210-gemini">GitHub</a>
+    </footer>
+  </div>
+</body>
+</html>

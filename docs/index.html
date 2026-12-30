@@ -4,7 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f4f6f9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)">
   <meta name="description" content="n210-gemini — надлегкий нативний 50/50 спліт-чат Gemini та bash-термінал для старого заліза (Samsung N210, Intel Atom N450, antiX-26.1 / Debian 13, 1024×600).">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="n210-gemini — Надлегкий Gemini + Термінал 50/50">
+  <meta property="og:description" content="Нативний клієнт на C11 (~74 КБ, 6.1 МБ RAM) замість важких браузерів і Electron. Ліворуч — чат Gemini, праворуч — живий bash у tmux.">
+  <meta property="og:url" content="https://joncarterisaman-source.github.io/n210-gemini/">
+  <meta name="twitter:card" content="summary">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1117'/%3E%3Crect x='3' y='5' width='12' height='22' rx='2' fill='%2300e5b0'/%3E%3Crect x='17' y='5' width='12' height='22' rx='2' fill='%231f2733' stroke='%235cc8ff' stroke-width='1.5'/%3E%3C/svg%3E">
   <title>n210-gemini — Надлегкий Gemini + Термінал для Samsung N210</title>
   <style>
@@ -99,13 +106,33 @@
       padding-block-end: max(2rem, env(safe-area-inset-bottom, 0px));
     }
 
-    :where(a, button, [role="button"], summary) {
+    .visually-hidden:where(:not(:focus-within, :active)) {
+      position: absolute !important;
+      clip-path: inset(50%) !important;
+      overflow: hidden !important;
+      width: 1px !important;
+      height: 1px !important;
+      margin: -1px !important;
+      padding: 0 !important;
+      border: 0 !important;
+      white-space: nowrap !important;
+    }
+
+    :where(button, [role="button"], summary, .btn-download, .btn-secondary) {
       min-block-size: var(--target-size);
       min-inline-size: var(--target-size);
     }
 
     :where(a, code) {
       overflow-wrap: anywhere;
+    }
+
+    :not(pre) > code {
+      font-family: ui-monospace, "DejaVu Sans Mono", SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.9em;
+      padding: 0.1em 0.35em;
+      border-radius: 0.3rem;
+      background: var(--surface-alt);
     }
 
     h1, h2, h3 {
@@ -125,19 +152,21 @@
 
     /* Centered Hero with centered Download CTA */
     .hero {
-      min-block-size: min(78dvh, 42rem);
+      min-block-size: min(74dvh, 42rem);
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       place-items: center;
       text-align: center;
-      padding-block: clamp(2rem, 5dvh, 4rem) clamp(1.5rem, 4dvh, 3rem);
+      padding-block: clamp(1.75rem, 5dvh, 3.75rem) clamp(1.25rem, 4dvh, 2.5rem);
     }
 
     .hero-inner {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 1.1rem;
+      gap: 1.05rem;
       inline-size: 100%;
+      min-inline-size: 0;
     }
 
     .chip {
@@ -175,7 +204,7 @@
       justify-content: center;
       gap: 0.85rem;
       inline-size: 100%;
-      margin-block: 0.5rem;
+      margin-block: 0.4rem;
     }
 
     .btn-download {
@@ -189,8 +218,8 @@
       border-radius: 0.85rem;
       background-color: var(--accent);
       color: var(--accent-ink);
-      font-weight: 750;
-      font-size: 1.1rem;
+      font-weight: 700;
+      font-size: 1.08rem;
       text-decoration: none;
       border: 2px solid transparent;
       box-shadow: 0 8px 24px -6px color-mix(in srgb, var(--accent) 45%, transparent);
@@ -202,9 +231,16 @@
       transform: translateY(-1px);
     }
 
-    .btn-download:focus-visible,
-    .btn-secondary:focus-visible,
-    .copy-btn:focus-visible {
+    @media (prefers-reduced-motion: reduce) {
+      .btn-download {
+        transition: none;
+      }
+      .btn-download:hover {
+        transform: none;
+      }
+    }
+
+    :where(.btn-download, .btn-secondary, .copy-btn, summary, a):focus-visible {
       outline: 3px solid var(--accent);
       outline-offset: 3px;
     }
@@ -243,7 +279,7 @@
       align-items: center;
       justify-content: center;
       gap: 0.5rem;
-      inline-size: min(100%, 44rem);
+      inline-size: min(100%, 48rem);
       padding: 0.6rem 0.75rem;
       border-radius: 0.75rem;
       border: 1px solid var(--border);
@@ -255,10 +291,14 @@
 
     .install-box code {
       flex: 1 1 16rem;
+      min-inline-size: 0;
       font-family: ui-monospace, "DejaVu Sans Mono", SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.85rem;
+      font-size: 0.83rem;
       text-align: start;
-      padding-inline: 0.35rem;
+      padding: 0 0.35rem;
+      border-radius: 0;
+      background: transparent;
+      color: var(--code-fg);
       user-select: all;
     }
 
@@ -283,9 +323,69 @@
       color: #00e5b0;
     }
 
-    /* Benchmark cards */
+    /* Collapsible SHA-256 checksums */
+    .checksums {
+      inline-size: min(100%, 48rem);
+      margin-inline: auto;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+      text-align: start;
+    }
+
+    .checksums summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.65rem 0.95rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .checksums summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .checksums summary::before {
+      content: "▸";
+      display: inline-block;
+      font-size: 0.95em;
+      color: var(--accent);
+      transition: transform 0.15s ease;
+    }
+
+    .checksums[open] summary::before {
+      transform: rotate(90deg);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .checksums summary::before {
+        transition: none;
+      }
+    }
+
+    .checksums-body {
+      padding: 0 0.95rem 0.85rem;
+      border-block-start: 1px solid var(--border);
+      font-size: 0.85rem;
+    }
+
+    .checksums-body p {
+      margin: 0.6rem 0 0;
+    }
+
+    .checksums-body a {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    /* Sections */
     .section {
-      padding-block: 1.75rem;
+      padding-block: 1.65rem;
     }
 
     .section-title {
@@ -294,6 +394,52 @@
       text-align: center;
     }
 
+    /* Install Guide cards (N210 vs Phone) */
+    .guide-grid {
+      container: guide / inline-size;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+      gap: 0.9rem;
+    }
+
+    .guide-card {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0.85rem;
+      padding: 1.1rem 1.2rem;
+      min-inline-size: 0;
+    }
+
+    .guide-card h3 {
+      font-size: 1.05rem;
+      margin-block-end: 0.65rem;
+      color: var(--accent);
+    }
+
+    .guide-card ul {
+      margin: 0;
+      padding-inline-start: 1.15rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+      font-size: 0.93rem;
+    }
+
+    .guide-card p {
+      margin: 0 0 0.55rem;
+      font-size: 0.93rem;
+    }
+
+    .guide-card p:last-child {
+      margin-block-end: 0;
+    }
+
+    .guide-card a {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    /* Benchmark cards */
     .stats-grid {
       container: stats / inline-size;
       display: grid;
@@ -307,6 +453,7 @@
       border-radius: 0.85rem;
       padding: 1.1rem;
       text-align: center;
+      min-inline-size: 0;
     }
 
     .stat-value {
@@ -329,7 +476,7 @@
 
     .split-demo {
       display: grid;
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
       border-radius: 0.9rem;
       overflow: hidden;
       border: 1px solid #2d3748;
@@ -343,10 +490,17 @@
 
     @container preview (inline-size >= 40rem) {
       .split-demo {
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
       }
       .pane-chat {
-        border-inline-end: 1px solid #00b894;
+        border-inline-end: 1px solid #3a4556;
+        border-block-end: 0;
+      }
+    }
+
+    @container preview (inline-size < 40rem) {
+      .pane-chat {
+        border-block-end: 1px solid #3a4556;
       }
     }
 
@@ -357,33 +511,50 @@
     }
 
     .pane-hdr {
-      background-color: #1b222c;
-      padding: 0.4rem 0.7rem;
+      background-color: #262a33;
+      padding: 0.3rem 0.7rem;
       font-weight: 700;
+      color: #5cc8ff;
       display: flex;
-      justify-content: space-between;
-      gap: 0.5rem;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.4rem;
       border-block-end: 1px solid #2d3748;
     }
 
-    .pane-hdr-active {
-      color: #00e5b0;
+    .dot-idle {
+      color: #56d364;
     }
 
-    .pane-hdr-idle {
-      color: #8a96a6;
+    .hdr-meta {
+      color: #d0d7de;
+      font-weight: 400;
     }
 
     .pane-body {
-      padding: 0.75rem;
+      padding: 0.65rem 0.75rem;
       margin: 0;
       white-space: pre-wrap;
       overflow-wrap: anywhere;
+      flex: 1 1 auto;
     }
 
-    .u-txt { color: #ffd166; font-weight: 700; }
+    .pane-input {
+      border-block-start: 1px solid #384152;
+      padding: 0.35rem 0.75rem 0.55rem;
+      color: #d0d7de;
+    }
+
+    .pane-hint {
+      font-size: 0.74rem;
+      color: #8b949e;
+      margin-block-end: 0.2rem;
+    }
+
+    .u-txt { color: #5cc8ff; font-weight: 700; }
     .g-txt { color: #5cc8ff; font-weight: 700; }
-    .c-txt { color: #a8f0c6; }
+    .c-hdr { color: #79c0ff; }
+    .c-body { color: #a8f0c6; }
     .p-txt { color: #94a3b8; }
 
     /* Responsive keybind table */
@@ -404,6 +575,8 @@
     th, td {
       padding: 0.7rem 0.9rem;
       border-block-end: 1px solid var(--border);
+      overflow-wrap: anywhere;
+      vertical-align: top;
     }
 
     th {
@@ -427,7 +600,7 @@
     }
 
     footer {
-      margin-block-start: 2.5rem;
+      margin-block-start: 2.25rem;
       padding-block-start: 1.25rem;
       border-block-start: 1px solid var(--border);
       text-align: center;
@@ -436,6 +609,9 @@
     }
 
     footer a {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: var(--target-size);
       color: var(--accent);
       font-weight: 600;
     }
@@ -443,7 +619,7 @@
 </head>
 <body>
   <main class="container">
-    <section class="hero" aria-labelledby="hero-title">
+    <section class="hero">
       <div class="hero-inner">
         <span class="chip">Samsung N210 · Intel Atom N450 · antiX-26.1 / IceWM · 1024×600</span>
         <h1 id="hero-title">Надлегкий Gemini + Термінал 50/50</h1>
@@ -472,26 +648,78 @@
               href="./downloads/n210-gemini_1.0.0_amd64.deb"
               download="n210-gemini_1.0.0_amd64.deb"
             >
-              Пакет .deb (34 КБ · antiX / Debian 13)
+              Пакет .deb (34 КБ · 64-bit amd64)
             </a>
             <a
               class="btn-secondary"
               href="https://github.com/joncarterisaman-source/n210-gemini"
             >
-              Вихідний код на GitHub
+              GitHub
             </a>
           </div>
         </div>
 
-        <div class="install-box" aria-label="Швидке встановлення з термінала">
-          <code id="install-cmd">git clone https://github.com/joncarterisaman-source/n210-gemini.git &amp;&amp; cd n210-gemini &amp;&amp; ./install.sh</code>
+        <div class="install-box">
+          <code id="install-cmd">curl -sLO https://raw.githubusercontent.com/joncarterisaman-source/n210-gemini/main/docs/downloads/n210-gemini-1.0.0.tar.gz &amp;&amp; tar -xzf n210-gemini-1.0.0.tar.gz &amp;&amp; cd n210-gemini-1.0.0 &amp;&amp; ./install.sh</code>
           <button type="button" class="copy-btn" id="copy-btn">Копіювати</button>
+          <span class="visually-hidden" id="copy-status" role="status" aria-live="polite"></span>
         </div>
+
+        <details class="checksums">
+          <summary>Контрольні суми SHA-256 (перевірка завантажених файлів)</summary>
+          <div class="checksums-body">
+            <p>
+              <code>n210-gemini-1.0.0.tar.gz</code>:<br>
+              <code>8adbff3af4658aa508d1fd0196fba679db4893d6367c3025d4dd25721dc441c9</code>
+            </p>
+            <p>
+              <code>n210-gemini_1.0.0_amd64.deb</code>:<br>
+              <code>d3dc637b629cd01a780609eddd9cacc9c8323776e5c163e3e1bf8b969bbd8174</code>
+            </p>
+            <p>
+              <a href="./downloads/SHA256SUMS">Завантажити SHA256SUMS</a> ·
+              <a href="./downloads/">Усі файли релізу</a>
+            </p>
+          </div>
+        </details>
       </div>
     </section>
 
-    <section class="section" aria-labelledby="stats-title">
-      <h2 class="section-title" id="stats-title">Виміряно на реальній роботі</h2>
+    <section class="section">
+      <h2 class="section-title">Як встановити та запустити</h2>
+      <div class="guide-grid">
+        <article class="guide-card">
+          <h3>На Samsung N210 (antiX-26.1 / Debian 13)</h3>
+          <ul>
+            <li>
+              <strong>Варіант A (<code>.tar.gz</code>, 32-bit і 64-bit)</strong> — збереться під Atom N450 через <code>gcc</code>:<br>
+              <code>tar -xzf n210-gemini-1.0.0.tar.gz &amp;&amp; cd n210-gemini-1.0.0 &amp;&amp; ./install.sh</code>
+            </li>
+            <li>
+              <strong>Варіант B (<code>.deb</code>, лише 64-bit <code>amd64</code>)</strong>:<br>
+              <code>sudo apt update &amp;&amp; sudo apt install -y ./n210-gemini_1.0.0_amd64.deb</code>
+            </li>
+            <li>
+              <strong>Запуск</strong>: команда <code>n210-gemini-launch</code> (або з меню IceWM), далі <kbd>F7</kbd>, щоб вставити безкоштовний ключ із
+              <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">aistudio.google.com/apikey</a>.
+            </li>
+          </ul>
+        </article>
+
+        <article class="guide-card">
+          <h3>Якщо завантажуєте з телефону</h3>
+          <p>
+            Найпростіше — запустіть команду <code>curl</code> вище прямо в терміналі нетбука: вона сама завантажить архів, розпакує його та поставить програму без <code>git</code>.
+          </p>
+          <p>
+            Або перекиньте скачаний файл із телефону на нетбук (USB-кабель, флешка чи Telegram «Вибране») і запустіть <code>./install.sh</code> (або <code>sudo apt install -y ./n210-gemini_1.0.0_amd64.deb</code>).
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2 class="section-title">Виміряно на реальній роботі</h2>
       <div class="stats-grid">
         <article class="stat-card">
           <div class="stat-value">~74 КБ</div>
@@ -512,31 +740,34 @@
       </div>
     </section>
 
-    <section class="section split-wrap" aria-labelledby="preview-title">
-      <h2 class="section-title" id="preview-title">Як виглядає екран 50/50 (1024×600)</h2>
+    <section class="section split-wrap">
+      <h2 class="section-title">Як виглядає екран 50/50 (1024×600)</h2>
       <div class="split-demo">
         <div class="pane pane-chat">
-          <div class="pane-hdr pane-hdr-active">
-            <span>● [helium] 1.2k tok · IDLE</span>
-            <span>[T]</span>
+          <div class="pane-hdr">
+            <span class="dot-idle">●</span>
+            <span>[helium]</span>
+            <span class="hdr-meta">1.2k tok · IDLE [T]</span>
           </div>
-          <pre class="pane-body"><span class="u-txt">Ви &gt;</span> Перевір вільну памʼять і swap
-<span class="g-txt">◆ Gemini</span>
+          <pre class="pane-body"><span class="u-txt">Ви:</span>
+<span class="u-txt">▎</span> Перевір вільну памʼять і swap
+
+<span class="g-txt">Gemini:</span>
   Ось команда для перевірки RAM:
-<span class="c-txt">  ┌─ bash ── [F6: В термінал] ─┐
-  │ free -h &amp;&amp; swapon --show   │
-  └────────────────────────────┘</span>
+<span class="c-hdr">┌─ #1 bash [F6]</span>
+<span class="c-hdr">│</span> <span class="c-body">free -h &amp;&amp; swapon --show</span>
+<span class="c-hdr">└─</span>
   Натисніть F6, щоб вставити без запуску.</pre>
+          <div class="pane-input">
+            <div class="pane-hint">F1:Дов F2:Мод F3:Grab F6:Send F12:Терм</div>
+            <div>&gt; _</div>
+          </div>
         </div>
         <div class="pane">
-          <div class="pane-hdr pane-hdr-idle">
-            <span>○ Термінал (bash)</span>
-            <span>F12 ⇄</span>
-          </div>
           <pre class="pane-body"><span class="p-txt">antigravity@n210:~$</span> free -h &amp;&amp; swapon --show
-               total   used   free
-Mem:           1.9Gi  449Mi  1.4Gi
-Swap:          1.0Gi     0B  1.0Gi
+               total        used        free
+Mem:           1.9Gi       449Mi       1.4Gi
+Swap:          1.0Gi          0B       1.0Gi
 NAME       TYPE SIZE USED PRIO
 /swap/swap file   1G   0B   -2
 <span class="p-txt">antigravity@n210:~$</span> _</pre>
@@ -544,14 +775,15 @@ NAME       TYPE SIZE USED PRIO
       </div>
     </section>
 
-    <section class="section" aria-labelledby="keys-title">
-      <h2 class="section-title" id="keys-title">Керування з клавіатури (без миші)</h2>
-      <div class="table-wrap" role="region" aria-label="Таблиця гарячих клавіш" tabindex="0">
+    <section class="section">
+      <h2 class="section-title">Керування з клавіатури (без миші)</h2>
+      <div class="table-wrap" id="keys-table-wrap">
         <table>
+          <caption class="visually-hidden">Таблиця гарячих клавіш і слеш-команд n210-gemini</caption>
           <thead>
             <tr>
-              <th>Клавіша</th>
-              <th>Дія</th>
+              <th scope="col">Клавіша / команда</th>
+              <th scope="col">Дія</th>
             </tr>
           </thead>
           <tbody>
@@ -560,32 +792,44 @@ NAME       TYPE SIZE USED PRIO
               <td>Перемкнути фокус між чатом Gemini та терміналом</td>
             </tr>
             <tr>
+              <td><kbd>F1</kbd> / <code>/help</code></td>
+              <td>Показати або сховати довідку гарячих клавіш</td>
+            </tr>
+            <tr>
               <td><kbd>F2</kbd> / <code>/model</code></td>
               <td>Змінити модель (<code>gemini-helium</code>, <code>gemini-4-neon</code>, <code>gemini-4-carbon</code>, <code>gemini-3.5-flash-lite</code>)</td>
             </tr>
             <tr>
-              <td><kbd>F3</kbd> / <code>/grab</code></td>
-              <td>Захопити останні рядки виводу з термінала у контекст запиту</td>
-            </tr>
-            <tr>
-              <td><kbd>F6</kbd> / <code>/send</code></td>
-              <td>Безпечно вставити останній блок коду в термінал (без Enter)</td>
-            </tr>
-            <tr>
-              <td><kbd>Shift+F6</kbd> / <code>/run</code></td>
-              <td>Вставити й виконати команду після підтвердження <code>Enter</code></td>
-            </tr>
-            <tr>
-              <td><kbd>F7</kbd> / <code>/explain</code></td>
-              <td>Миттєво забрати лог з термінала та попросити Gemini пояснити помилку</td>
+              <td><kbd>F3</kbd> / <code>/grab [N]</code></td>
+              <td>Захопити останні N рядків виводу термінала в запит</td>
             </tr>
             <tr>
               <td><kbd>F4</kbd> / <code>/thoughts</code></td>
               <td>Показати або приховати думки моделі (<code>thought_summary</code>)</td>
             </tr>
             <tr>
+              <td><kbd>F5</kbd> / <code>/new</code></td>
+              <td>Почати новий діалог (очистити історію сесії)</td>
+            </tr>
+            <tr>
+              <td><kbd>F6</kbd> / <code>/send [N]</code></td>
+              <td>Вставити блок коду #N у термінал (безпечно, без Enter)</td>
+            </tr>
+            <tr>
+              <td><kbd>F7</kbd> / <code>/key</code></td>
+              <td>Ввести або змінити <code>GEMINI_API_KEY</code> (зберігається з правами <code>0600</code>)</td>
+            </tr>
+            <tr>
+              <td><code>/run [N]</code></td>
+              <td>Вставити блок коду і виконати після підтвердження (<code>Enter</code> / <code>Esc</code>)</td>
+            </tr>
+            <tr>
+              <td><code>/explain [N]</code></td>
+              <td>Забрати останні рядки термінала й одразу попросити Gemini пояснити помилку</td>
+            </tr>
+            <tr>
               <td><kbd>Esc</kbd> · <kbd>F10</kbd></td>
-              <td>Зупинити генерацію відповіді · Вийти з програми</td>
+              <td>Зупинити генерацію (<code>Esc</code>) · Вийти з програми (<code>F10</code>)</td>
             </tr>
           </tbody>
         </table>
@@ -595,28 +839,116 @@ NAME       TYPE SIZE USED PRIO
     <footer>
       <p>
         Зібрано для Samsung N210 (antiX-26.1 / Debian 13 Trixie / IceWM 4.1.0) ·
-        <a href="https://github.com/joncarterisaman-source/n210-gemini">GitHub: joncarterisaman-source/n210-gemini</a>
+        <a href="https://github.com/joncarterisaman-source/n210-gemini">GitHub: joncarterisaman-source/n210-gemini</a> ·
+        <a href="./downloads/">Завантаження</a>
       </p>
     </footer>
   </main>
 
   <script>
     (function () {
-      const btn = document.getElementById("copy-btn");
       const cmd = document.getElementById("install-cmd");
+      const btn = document.getElementById("copy-btn");
+      const statusEl = document.getElementById("copy-status");
+      const tableWrap = document.getElementById("keys-table-wrap");
+
+      if (cmd && (window.location.protocol === "https:" ||
+          (window.location.protocol === "http:" && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname)))) {
+        const pkgUrl = new URL("./downloads/n210-gemini-1.0.0.tar.gz", window.location.href).href;
+        cmd.textContent = "curl -sLO " + pkgUrl + " && tar -xzf n210-gemini-1.0.0.tar.gz && cd n210-gemini-1.0.0 && ./install.sh";
+      }
+
+      if (tableWrap) {
+        const syncTableScrollable = () => {
+          const overflows = tableWrap.scrollWidth > tableWrap.clientWidth + 1;
+          if (overflows) {
+            tableWrap.setAttribute("tabindex", "0");
+            tableWrap.setAttribute("role", "region");
+            tableWrap.setAttribute("aria-label", "Таблиця гарячих клавіш");
+          } else {
+            tableWrap.removeAttribute("tabindex");
+            tableWrap.removeAttribute("role");
+            tableWrap.removeAttribute("aria-label");
+          }
+        };
+        syncTableScrollable();
+        if ("ResizeObserver" in window) {
+          new ResizeObserver(syncTableScrollable).observe(tableWrap);
+        } else {
+          window.addEventListener("resize", syncTableScrollable);
+        }
+      }
+
       if (!btn || !cmd) return;
-      btn.addEventListener("click", async () => {
+
+      const defaultLabel = "Копіювати";
+      let resetTimer = 0;
+      let lastAnnouncement = "";
+
+      function announce(msg) {
+        if (!statusEl) return;
+        let out = msg;
+        if (out === lastAnnouncement) out += "\u00A0";
+        lastAnnouncement = out;
+        statusEl.textContent = "";
+        requestAnimationFrame(() => {
+          statusEl.textContent = out;
+        });
+      }
+
+      function setButtonFeedback(label, announcement) {
+        clearTimeout(resetTimer);
+        btn.textContent = label;
+        announce(announcement);
+        resetTimer = setTimeout(() => {
+          btn.textContent = defaultLabel;
+          if (statusEl) statusEl.textContent = "";
+        }, 2500);
+      }
+
+      function legacyCopy(text) {
+        const prevFocus = document.activeElement;
+        const field = document.createElement("textarea");
+        field.value = text;
+        field.setAttribute("readonly", "");
+        field.style.cssText = "position:fixed;inset-block-start:0;opacity:0;pointer-events:none";
+        document.body.append(field);
+        field.select();
+        let ok = false;
         try {
-          await navigator.clipboard.writeText(cmd.textContent.trim());
-          btn.textContent = "Скопійовано ✓";
-          setTimeout(() => { btn.textContent = "Копіювати"; }, 2000);
+          ok = document.execCommand("copy");
         } catch {
-          const range = document.createRange();
-          range.selectNodeContents(cmd);
-          const sel = window.getSelection();
-          sel.removeAllRanges();
-          sel.addRange(range);
-          btn.textContent = "Виділено";
+          ok = false;
+        } finally {
+          field.remove();
+          if (prevFocus && typeof prevFocus.focus === "function") {
+            prevFocus.focus({ preventScroll: true });
+          }
+        }
+        return ok;
+      }
+
+      btn.addEventListener("click", async () => {
+        const text = cmd.textContent.trim();
+        try {
+          if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") {
+            throw new Error("Clipboard API unavailable");
+          }
+          await navigator.clipboard.writeText(text);
+          setButtonFeedback("Скопійовано ✓", "Команду встановлення скопійовано");
+        } catch {
+          if (legacyCopy(text)) {
+            setButtonFeedback("Скопійовано ✓", "Команду встановлення скопійовано");
+          } else {
+            const range = document.createRange();
+            range.selectNodeContents(cmd);
+            const sel = window.getSelection();
+            if (sel) {
+              sel.removeAllRanges();
+              sel.addRange(range);
+            }
+            setButtonFeedback("Виділено (Ctrl+C)", "Текст виділено, натисніть Ctrl+C для копіювання");
+          }
         }
       });
     })();
