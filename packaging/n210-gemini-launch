@@ -7,7 +7,7 @@ if [ -n "${HOME:-}" ]; then
 fi
 export PATH
 
-N210_VERSION="1.3.1"
+N210_VERSION="1.4.0"
 SELF="$0"
 TMUX_SOCKET="${N210_TMUX_SOCKET:-n210-gemini}"
 SESSION_NAME="${N210_SESSION_NAME:-n210}"
@@ -54,7 +54,7 @@ cpu_supports_agy() {
 print_version() {
     printf 'n210-gemini %s\n' "$N210_VERSION"
     if ! cpu_supports_agy; then
-        printf 'mode: Google Web (https://gemini.google.com) + bash (CPU без pclmulqdq, без API-ключа)\n'
+        printf 'Режим / Mode: Джеміні Веб (Google Web https://gemini.google.com) + Термінал / Terminal bash (без API-ключа / no API key)\n'
         return 0
     fi
     if command -v agy >/dev/null 2>&1; then
@@ -62,34 +62,35 @@ print_version() {
         if [ -n "$agy_ver" ]; then
             printf 'agy: %s\n' "$agy_ver"
         else
-            printf 'agy: встановлено\n'
+            printf 'agy: встановлено / installed\n'
         fi
     else
-        printf 'agy: не встановлено (доступний режим --web через браузер)\n'
+        printf 'agy: не встановлено / not installed (веб-режим / web mode --web)\n'
     fi
 }
 
 print_help() {
     cat <<'EOF'
-Використання: n210-gemini-launch [ОПЦІЇ]
+Використання / Usage: n210-gemini-launch [ОПЦІЇ / OPTIONS]
 
-Запускає 50/50 спліт: Google Gemini (ліворуч) + bash (праворуч).
-На Samsung N210 (Intel Atom N450 без pclmulqdq) відкриває gemini.google.com у браузері
-(вхід через Google-пошту і пароль, без API-ключа) та легкий xterm поруч.
+Єдине легке вікно: Джеміні / Gemini (зліва / left) + Термінал / Terminal bash (справа / right).
+На Samsung N210 (Intel Atom N450) відкриває полегшений gemini.google.com у браузері
+(вхід через Google-пошту і пароль, без API-ключа) та вбудований xterm поруч.
 
-Опції:
-  --web               Веб-чат gemini.google.com (ліворуч) + bash (праворуч) 50/50
-  --agy               Термінальний режим через Google Antigravity CLI (потребує pclmulqdq)
-  --login             Відкрити сторінку входу Google
-  --logout            Вийти з акаунту Google
-  --no-browser        Вхід за посиланням без браузера (лише для --agy)
-  -m, --model <id>    Вибрати модель Gemini
-  --api               Запустити легкий C11-клієнт з API-ключем (6 МБ RAM)
-  -k, --key-file <p>  Файл API-ключа (для режиму --api)
-  -a, --ascii         ASCII-рамки (для режиму --api)
-  --new               Перестворити сесію / вікна
-  -v, --version       Показати версію програми
-  -h, --help          Показати цю довідку
+Опції / Options:
+  --web               Веб-чат Джеміні + bash / Web Gemini + bash
+  -l, --layout <mode> Макет вікна / Layout: 50/50, 62/38, 75/25, 35/65, 100/0 (ai), 0/100 (term)
+  --agy               Режим Google Antigravity CLI / Antigravity CLI mode (потрібен pclmulqdq)
+  --login             Увійти через Google / Google Sign-In
+  --logout            Вийти з акаунту / Sign out
+  --no-browser        Вхід за посиланням / Link login without browser (--agy)
+  -m, --model <id>    Вибрати модель / Select model
+  --api               Легкий C11-клієнт з API-ключем / Lightweight C11 API client
+  -k, --key-file <p>  Файл API-ключа / API key file (--api)
+  -a, --ascii         ASCII-рамки / ASCII frames (--api)
+  --new               Перестворити вікна / Recreate session
+  -v, --version       Показати версію / Show version
+  -h, --help          Довідка / Show help
 EOF
 }
 
@@ -141,6 +142,7 @@ OPT_NO_BROWSER=0
 OPT_MODEL=""
 OPT_KEY_FILE=""
 OPT_ASCII=0
+OPT_LAYOUT="50/50"
 HAS_MODE_FLAGS=0
 
 parse_args() {
@@ -158,6 +160,22 @@ parse_args() {
             --web)
                 USE_WEB=1
                 HAS_MODE_FLAGS=1
+                shift
+                ;;
+            -l|--layout)
+                if [ $# -lt 2 ] || [ -z "$2" ]; then
+                    echo "Помилка / Error: відсутній аргумент для $1" >&2
+                    exit 1
+                fi
+                OPT_LAYOUT="$2"
+                shift 2
+                ;;
+            --layout=*)
+                OPT_LAYOUT="${1#--layout=}"
+                if [ -z "$OPT_LAYOUT" ]; then
+                    echo "Помилка / Error: порожнє значення для --layout" >&2
+                    exit 1
+                fi
                 shift
                 ;;
             --agy)
@@ -235,6 +253,14 @@ parse_args() {
                 ;;
         esac
     done
+
+    case "$OPT_LAYOUT" in
+        50/50|62/38|75/25|35/65|100/0|0/100|ai|gemini|term|terminal) ;;
+        *)
+            echo "Помилка / Error: невідомий макет --layout '$OPT_LAYOUT' (доступно: 50/50, 62/38, 75/25, 35/65, 100/0, 0/100)" >&2
+            exit 1
+            ;;
+    esac
 
     if [ "$USE_API" -eq 1 ]; then
         if [ "$USE_WEB" -eq 1 ] || [ "$USE_AGY" -eq 1 ] || [ "$OPT_LOGIN" -eq 1 ] || [ "$OPT_LOGOUT" -eq 1 ] || [ "$OPT_NO_BROWSER" -eq 1 ]; then
@@ -368,7 +394,9 @@ ensure_firefox_profile() {
     mkdir -p "$prof_dir/chrome"
     cat > "$prof_dir/user.js" <<'EOF'
 user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
+user_pref("fission.autostart", false);
 user_pref("dom.ipc.processCount", 1);
+user_pref("dom.ipc.processCount.webIsolated", 1);
 user_pref("browser.shell.checkDefaultBrowser", false);
 user_pref("browser.sessionstore.resume_from_crash", false);
 user_pref("browser.sessionstore.max_resumed_crashes", 0);
@@ -377,14 +405,30 @@ user_pref("browser.sessionstore.max_tabs_undo", 0);
 user_pref("browser.sessionstore.max_windows_undo", 0);
 user_pref("browser.sessionstore.restore_on_demand", false);
 user_pref("browser.tabs.warnOnClose", false);
+user_pref("browser.tabs.animate", false);
+user_pref("ui.prefersReducedMotion", 1);
+user_pref("toolkit.cosmeticAnimations.enabled", false);
+user_pref("general.smoothScroll", false);
 user_pref("browser.startup.homepage_override.mstone", "ignore");
+user_pref("extensions.pocket.enabled", false);
+user_pref("identity.fxaccounts.enabled", false);
+user_pref("browser.newtabpage.enabled", false);
+user_pref("dom.push.enabled", false);
+user_pref("network.prefetch-next", false);
+user_pref("network.dns.disablePrefetch", true);
+user_pref("media.autoplay.default", 5);
 user_pref("datareporting.policy.dataSubmissionEnabled", false);
 user_pref("toolkit.telemetry.enabled", false);
 user_pref("browser.cache.disk.enable", false);
+user_pref("browser.cache.memory.enable", true);
+user_pref("browser.cache.memory.capacity", 32768);
+user_pref("javascript.options.mem.high_water_mark", 64);
 user_pref("browser.link.open_newwindow", 1);
 user_pref("browser.link.open_newwindow.restriction", 0);
+user_pref("browser.display.background_color", "#0c0e12");
 user_pref("ui.systemUsesDarkTheme", 1);
 user_pref("layout.css.prefers-color-scheme.content-override", 0);
+user_pref("intl.accept_languages", "uk-UA,uk,en-US,en");
 EOF
     cat > "$prof_dir/chrome/userChrome.css" <<'EOF'
 #TabsToolbar,
@@ -408,6 +452,24 @@ EOF
   border: 0 !important;
   margin: 0 !important;
   padding: 0 !important;
+}
+EOF
+    cat > "$prof_dir/chrome/userContent.css" <<'EOF'
+@-moz-document domain(gemini.google.com) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  * {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  :root, html, body {
+    scrollbar-width: thin !important;
+    scrollbar-color: #30363d #0c0e12 !important;
+  }
 }
 EOF
 }
@@ -489,27 +551,27 @@ run_web_split() {
 
     if [ "$OPT_LOGOUT" -eq 1 ]; then
         rm -rf "$FF_PROFILE" "$CHR_PROFILE"
-        echo "Дані входу Google у веб-профілі n210-gemini очищено."
+        echo "Дані входу Google у веб-профілі очищено / Google Web sign-in profile cleared."
         return 0
     fi
 
     if [ -z "${DISPLAY:-}" ]; then
-        echo "Помилка: режим входу через Google-пошту на цьому CPU (без pclmulqdq) потребує X11 (\$DISPLAY)." >&2
-        echo "Запустіть «N210 Gemini» з меню IceWM або з терміналу всередині графічної сесії." >&2
+        echo "Помилка / Error: веб-режим потребує X11 (\$DISPLAY)." >&2
+        echo "Запустіть «N210 Джеміні + Термінал» з меню IceWM / Launch from IceWM menu." >&2
         exit 1
     fi
 
-    WEB_URL="https://gemini.google.com/app"
+    WEB_URL="https://gemini.google.com/app?hl=uk"
     if [ "$OPT_LOGIN" -eq 1 ]; then
-        WEB_URL="https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fgemini.google.com%2Fapp"
+        WEB_URL="https://accounts.google.com/ServiceLogin?hl=uk&continue=https%3A%2F%2Fgemini.google.com%2Fapp%3Fhl%3Duk"
     fi
 
     BROWSER_BIN=$(find_web_browser || true)
     if [ -z "$BROWSER_BIN" ]; then
-        msg="Не знайдено браузер (firefox / firefox-esr / chromium) для входу через Google. Встановіть: sudo apt update && sudo apt install -y firefox-esr"
-        echo "Помилка: $msg" >&2
+        msg="Не знайдено браузер (firefox-esr / chromium) / No browser found. Install: sudo apt install -y firefox-esr"
+        echo "Помилка / Error: $msg" >&2
         if command -v xterm >/dev/null 2>&1; then
-            xterm -title "N210 Gemini" -e sh -c 'printf "%s\n\nНатисніть Enter..." "$1"; read -r _' sh "$msg" || true
+            xterm -title "N210 Джеміні / Gemini" -e sh -c 'printf "%s\n\nНатисніть Enter / Press Enter..." "$1"; read -r _' sh "$msg" || true
         fi
         exit 1
     fi
@@ -534,6 +596,13 @@ run_web_split() {
                 --user-data-dir="$CHR_PROFILE" \
                 --window-position="${WORK_X},${WORK_Y}" \
                 --window-size="${HALF_W},${PANE_H}" \
+                --lang=uk \
+                --force-dark-mode \
+                --disable-extensions \
+                --disable-background-networking \
+                --disable-sync \
+                --disable-smooth-scrolling \
+                --js-flags=--max-old-space-size=192 \
                 --no-first-run \
                 --no-default-browser-check
             ;;
@@ -568,6 +637,7 @@ run_web_split() {
         exec "$HOST_BIN" \
             -w "$WORK_W" \
             -H "$WORK_H" \
+            -l "$OPT_LAYOUT" \
             -m N210GeminiWeb \
             -f "$FONT_OPT" \
             -s "$FONT_SZ" \
@@ -695,8 +765,15 @@ run_tmux_session() {
 
     TERM_PANE_ID=$(tmux -L "$TMUX_SOCKET" display-message -p -t "${SESSION_NAME}:0.0" '#{pane_id}')
 
+    SPLIT_PCT="50%"
+    case "$OPT_LAYOUT" in
+        62/38|62) SPLIT_PCT="62%" ;;
+        75/25|75) SPLIT_PCT="75%" ;;
+        35/65|35) SPLIT_PCT="35%" ;;
+    esac
+
     # Split horizontally before right pane -> left pane runs Google mode or n210-gemini
-    tmux -L "$TMUX_SOCKET" split-window -h -b -l 50% -t "${SESSION_NAME}:0.0" \
+    tmux -L "$TMUX_SOCKET" split-window -h -b -l "$SPLIT_PCT" -t "${SESSION_NAME}:0.0" \
         -e "PATH=$PATH" \
         -e "N210_TERM_PANE=$TERM_PANE_ID" \
         -e "N210_TMUX_SOCKET=$TMUX_SOCKET" \
@@ -724,7 +801,7 @@ if [ "$INSIDE_TMUX" -eq 1 ]; then
     exit 0
 fi
 
-# Route to 50/50 Web Gemini + Terminal split when --web is requested OR CPU lacks pclmulqdq (Atom N450)
+# Route to unified Web Gemini + Terminal window when --web is requested OR CPU lacks pclmulqdq (Atom N450)
 if [ "$USE_WEB" -eq 1 ] || { [ "$USE_API" -eq 0 ] && [ "$USE_AGY" -eq 0 ] && [ "$OPT_NO_BROWSER" -eq 0 ] && ! cpu_supports_agy; }; then
     run_web_split
     exit 0
@@ -742,7 +819,7 @@ if command -v xterm >/dev/null 2>&1; then
     exec xterm \
         -class N210Gemini \
         -name N210Gemini \
-        -title "N210 Gemini" \
+        -title "N210 Джеміні + Термінал / N210 Gemini + Terminal" \
         -tn xterm-256color \
         -u8 \
         -xrm 'XTerm*metaSendsEscape: true' \
@@ -755,9 +832,9 @@ if command -v xterm >/dev/null 2>&1; then
         -fa "$FONT_OPT" -fs "$FONT_SZ" \
         -e "$SELF_REAL" --inside-tmux "$@"
 elif command -v stterm >/dev/null 2>&1; then
-    exec stterm -c N210Gemini -t "N210 Gemini" -e "$SELF_REAL" --inside-tmux "$@"
+    exec stterm -c N210Gemini -t "N210 Джеміні + Термінал / N210 Gemini + Terminal" -e "$SELF_REAL" --inside-tmux "$@"
 elif command -v roxterm >/dev/null 2>&1; then
-    exec roxterm --separate --hide-menubar --title="N210 Gemini" -e "$SELF_REAL" --inside-tmux "$@"
+    exec roxterm --separate --hide-menubar --title="N210 Джеміні + Термінал / N210 Gemini + Terminal" -e "$SELF_REAL" --inside-tmux "$@"
 else
     run_tmux_session
 fi

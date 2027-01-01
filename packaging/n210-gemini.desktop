@@ -1,12 +1,12 @@
 [Desktop Entry]
 Type=Application
-Name=N210 Gemini
-Name[uk]=N210 Gemini (AI Термінал)
-Comment=50/50 Google Gemini (Google Sign-In, no API key) + Terminal split for Samsung N210
-Comment[uk]=50/50 Google Gemini (вхід через акаунт) + Термінал для Samsung N210 / antiX
+Name=N210 Джеміні + Термінал / Gemini + Terminal
+Name[uk]=N210 Джеміні + Термінал / Gemini + Terminal
+Comment=Єдине легке вікно: Джеміні (зліва) + Термінал bash (справа) / Unified Gemini + Terminal window
+Comment[uk]=Єдине легке вікно: Джеміні (пошта Google, без API-ключа) + Термінал bash / Unified Gemini + Terminal
 Exec=/usr/local/bin/n210-gemini-launch
 Icon=utilities-terminal
 Terminal=false
 Categories=Utility;Development;System;
-Keywords=gemini;ai;terminal;chat;tmux;
+Keywords=gemini;ai;джеміні;термінал;terminal;chat;
 StartupWMClass=N210Gemini

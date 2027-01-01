@@ -9,6 +9,14 @@ PKG_CFLAGS := $(filter-out -D_XOPEN_SOURCE=%,$(PKG_RAW_CFLAGS))
 PKG_LIBS := $(shell pkg-config --libs ncursesw libcurl)
 X11_CFLAGS := $(shell pkg-config --cflags x11 2>/dev/null || true)
 X11_LIBS := $(shell pkg-config --libs x11 2>/dev/null || echo -lX11)
+HAVE_XFT := $(shell pkg-config --exists xft && echo 1 || echo 0)
+ifeq ($(HAVE_XFT),1)
+XFT_CFLAGS := -DHAVE_XFT $(shell pkg-config --cflags xft)
+XFT_LIBS := $(shell pkg-config --libs xft)
+else
+XFT_CFLAGS :=
+XFT_LIBS :=
+endif
 
 ARCH_FLAGS :=
 ifeq ($(BONNELL),1)
@@ -39,10 +47,10 @@ $(TARGET): $(APP_OBJS)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
 
 $(HOST_TARGET): $(HOST_OBJS)
-	$(CC) -std=c11 -Os -flto -pipe -Wall -Wextra -Werror $(ARCH_FLAGS) $(X11_CFLAGS) -Isrc -o $@ $^ -flto $(X11_LIBS)
+	$(CC) -std=c11 -Os -flto -pipe -Wall -Wextra -Werror $(ARCH_FLAGS) $(X11_CFLAGS) $(XFT_CFLAGS) -Isrc -o $@ $^ -flto $(X11_LIBS) $(XFT_LIBS)
 
 src/host_x11.o: src/host_x11.c src/config.h
-	$(CC) -std=c11 -Os -flto -pipe -Wall -Wextra -Werror $(ARCH_FLAGS) $(X11_CFLAGS) -Isrc -c -o $@ $<
+	$(CC) -std=c11 -Os -flto -pipe -Wall -Wextra -Werror $(ARCH_FLAGS) $(X11_CFLAGS) $(XFT_CFLAGS) -Isrc -c -o $@ $<
 
 src/%.o: src/%.c
 	$(CC) $(CFLAGS) -c -o $@ $<

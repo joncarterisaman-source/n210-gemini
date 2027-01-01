@@ -9,7 +9,7 @@ export PATH
 
 SELF_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 
-N210_VERSION="1.3.1"
+N210_VERSION="1.4.0"
 FORCE_LOGIN=0
 FORCE_LOGOUT=0
 NO_BROWSER=0
@@ -18,15 +18,15 @@ API_FALLBACK=""
 
 print_help() {
     cat <<'EOF'
-Використання: n210-gemini-google [ОПЦІЇ]
+Використання / Usage: n210-gemini-google [ОПЦІЇ / OPTIONS]
 
-Опції:
-  --login                Виконати вхід у Google (agy login)
-  --logout               Вийти з акаунту Google (agy logout)
-  --no-browser           Вхід за посиланням без браузера
-  --model <id>           Модель Gemini (за замовч. gemini-helium)
-  -v, --version          Показати версію
-  -h, --help             Показати цю довідку
+Опції / Options:
+  --login                Увійти через Google / Sign in with Google
+  --logout               Вийти з акаунту / Sign out
+  --no-browser           Вхід за посиланням / Login via link
+  --model <id>           Модель / Model (gemini-helium)
+  -v, --version          Версія / Version
+  -h, --help             Довідка / Help
 EOF
 }
 
