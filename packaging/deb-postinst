@@ -23,34 +23,54 @@ for d in /home/*/.local/share/applications/n210-gemini.desktop /root/.local/shar
     fi
 done
 
-# Stop any stale tmux sessions from earlier versions so next launch uses v1.5.0
+# Stop any stale tmux sessions from earlier versions so next launch uses v1.5.2
 for sock in /tmp/tmux-*/n210-gemini; do
     if [ -S "$sock" ] && command -v tmux >/dev/null 2>&1; then
         tmux -S "$sock" kill-server >/dev/null 2>&1 || true
     fi
 done
 
-# Refresh IceWM winoptions for unified single-window layout if SUDO_USER is present
-if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ] && [ -f /usr/share/n210-gemini/icewm-winoptions.snippet ]; then
+# Refresh IceWM winoptions and create Desktop icon if SUDO_USER is present
+if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ]; then
     target_home=$(getent passwd "$SUDO_USER" 2>/dev/null | cut -d: -f6 || true)
+    target_grp=$(id -gn "$SUDO_USER" 2>/dev/null || echo "$SUDO_USER")
     if [ -n "$target_home" ] && [ -d "$target_home" ]; then
-        icewm_dir="$target_home/.icewm"
-        winopts="$icewm_dir/winoptions"
-        if [ ! -f "$winopts" ] || ! grep -q "N210Gemini\.N210Gemini\.dTitleBar" "$winopts" 2>/dev/null; then
-            mkdir -p "$icewm_dir"
-            if [ -f "$winopts" ]; then
-                tmp_w=$(mktemp "${TMPDIR:-/tmp}/n210_winopts.XXXXXX" 2>/dev/null || true)
-                if [ -n "$tmp_w" ]; then
-                    grep -vE 'N210Gemini|stterm\.N210Gemini|# N210 Gemini|# 50/50 split for Google Web' "$winopts" > "$tmp_w" || true
-                    mv "$tmp_w" "$winopts"
+        if [ -f /usr/share/n210-gemini/icewm-winoptions.snippet ]; then
+            icewm_dir="$target_home/.icewm"
+            winopts="$icewm_dir/winoptions"
+            if [ ! -f "$winopts" ] || ! grep -q "N210Gemini\.N210Gemini\.dTitleBar" "$winopts" 2>/dev/null; then
+                mkdir -p "$icewm_dir"
+                if [ -f "$winopts" ]; then
+                    tmp_w=$(mktemp "${TMPDIR:-/tmp}/n210_winopts.XXXXXX" 2>/dev/null || true)
+                    if [ -n "$tmp_w" ]; then
+                        grep -vE 'N210Gemini|stterm\.N210Gemini|# N210 Gemini|# 50/50 split for Google Web' "$winopts" > "$tmp_w" || true
+                        mv "$tmp_w" "$winopts"
+                    fi
                 fi
+                printf '\n' >> "$winopts"
+                cat /usr/share/n210-gemini/icewm-winoptions.snippet >> "$winopts"
+                chown -R "$SUDO_USER:$target_grp" "$icewm_dir" 2>/dev/null || true
             fi
-            printf '\n' >> "$winopts"
-            cat /usr/share/n210-gemini/icewm-winoptions.snippet >> "$winopts"
-            chown -R "$SUDO_USER:$(id -gn "$SUDO_USER" 2>/dev/null || echo "$SUDO_USER")" "$icewm_dir" 2>/dev/null || true
-            if command -v pkill >/dev/null 2>&1; then
-                pkill -HUP -u "$SUDO_USER" -x icewm >/dev/null 2>&1 || true
-            fi
+        fi
+
+        # Create Desktop icon (~/Desktop/n210-gemini.desktop or XDG Desktop dir)
+        desk_dir="$target_home/Desktop"
+        if [ -f "$target_home/.config/user-dirs.dirs" ]; then
+            xdg_desk=$(sed -n 's/^XDG_DESKTOP_DIR="\(.*\)"$/\1/p' "$target_home/.config/user-dirs.dirs" 2>/dev/null | head -n 1 || true)
+            case "$xdg_desk" in
+                '$HOME/'*) xdg_desk="$target_home/${xdg_desk#\$HOME/}" ;;
+            esac
+            [ -n "$xdg_desk" ] && desk_dir="$xdg_desk"
+        fi
+        if [ -f /usr/share/applications/n210-gemini.desktop ]; then
+            mkdir -p "$desk_dir"
+            cp /usr/share/applications/n210-gemini.desktop "$desk_dir/n210-gemini.desktop"
+            chmod 0755 "$desk_dir/n210-gemini.desktop"
+            chown "$SUDO_USER:$target_grp" "$desk_dir" "$desk_dir/n210-gemini.desktop" 2>/dev/null || true
+        fi
+
+        if command -v pkill >/dev/null 2>&1; then
+            pkill -HUP -u "$SUDO_USER" -x icewm >/dev/null 2>&1 || true
         fi
     fi
 fi
@@ -60,6 +80,9 @@ if command -v gtk-update-icon-cache >/dev/null 2>&1; then
 fi
 if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
+fi
+if command -v desktop-menu >/dev/null 2>&1; then
+    desktop-menu --write-out-global >/dev/null 2>&1 || true
 fi
 
 exit 0

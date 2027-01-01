@@ -110,7 +110,7 @@ fix_owner() {
     fi
 }
 
-echo "=== Встановлення / Install: n210-gemini v1.5.1 (Samsung N210 / antiX-26.1 / Debian 13) ==="
+echo "=== Встановлення / Install: n210-gemini v1.5.2 (Samsung N210 / antiX-26.1 / Debian 13) ==="
 
 # 1. Check / install dependencies
 if [ "$SKIP_DEPS" -eq 0 ] && command -v apt-get >/dev/null 2>&1; then
@@ -254,7 +254,14 @@ if [ "$NEED_USER_DESKTOP" -eq 0 ]; then
     if command -v update-desktop-database >/dev/null 2>&1; then
         run_root update-desktop-database "${PREFIX}/share/applications" >/dev/null 2>&1 || true
     fi
-    echo "Системний ярлик меню програм уже встановлено у ${SYS_DESKTOP}."
+    if [ -f "$SYS_DESKTOP" ]; then
+        DESK_DIR="${TARGET_HOME}/Desktop"
+        mkdir -p "$DESK_DIR"
+        cp "$SYS_DESKTOP" "${DESK_DIR}/n210-gemini.desktop"
+        chmod 0755 "${DESK_DIR}/n210-gemini.desktop"
+        fix_owner "$DESK_DIR" "${DESK_DIR}/n210-gemini.desktop"
+    fi
+    echo "Системний ярлик меню та іконку на робочому столі встановлено (${SYS_DESKTOP})."
 elif ask_yes "Додати ярлик у меню програм (${USER_APPS})?"; then
     [ -d "$USER_APPS" ] || mkdir -p "$USER_APPS"
     N210_BIN="${PREFIX}/bin/n210-gemini-launch" awk '
@@ -268,15 +275,19 @@ elif ask_yes "Додати ярлик у меню програм (${USER_APPS})?
         }
         /^Exec=/ { print "Exec=" b; next }
         { print }' "${SCRIPT_DIR}/packaging/n210-gemini.desktop" > "${USER_APPS}/n210-gemini.desktop"
-    chmod 0644 "${USER_APPS}/n210-gemini.desktop"
+    chmod 0755 "${USER_APPS}/n210-gemini.desktop"
+    DESK_DIR="${TARGET_HOME}/Desktop"
+    mkdir -p "$DESK_DIR"
+    cp "${USER_APPS}/n210-gemini.desktop" "${DESK_DIR}/n210-gemini.desktop"
+    chmod 0755 "${DESK_DIR}/n210-gemini.desktop"
     if command -v update-desktop-database >/dev/null 2>&1; then
         update-desktop-database "$USER_APPS" >/dev/null 2>&1 || true
     fi
-    for p in "$USER_LOCAL" "$USER_SHARE" "$USER_APPS" "${USER_APPS}/n210-gemini.desktop" "${USER_APPS}/mimeinfo.cache"; do
+    for p in "$USER_LOCAL" "$USER_SHARE" "$USER_APPS" "${USER_APPS}/n210-gemini.desktop" "${USER_APPS}/mimeinfo.cache" "$DESK_DIR" "${DESK_DIR}/n210-gemini.desktop"; do
         [ -e "$p" ] && fix_owner "$p"
     done
 fi
 
 echo ""
 echo "Готово! Просто запустіть: ${PREFIX}/bin/n210-gemini-launch"
-echo "(або відкрийте «N210 Gemini» у меню IceWM) та увійдіть своєю Google-поштою і паролем — API-ключ не потрібен!"
+echo "(або натисніть іконку «N210 Джеміні + Термінал» на робочому столі / у меню IceWM)!"

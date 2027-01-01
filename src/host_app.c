@@ -79,42 +79,44 @@ static const char *g_css_app =
     "  background-color: #161b22;\n"
     "  border-bottom: 1px solid #30363d;\n"
     "  padding: 2px 3px;\n"
-    "  min-height: 22px;\n"
+    "  min-height: 26px;\n"
     "}\n"
     ".n210-brand {\n"
     "  color: #00e5b0;\n"
     "  font-weight: bold;\n"
-    "  font-size: 10px;\n"
+    "  font-size: 11.5px;\n"
     "  padding: 0 3px 0 1px;\n"
     "}\n"
     ".n210-lbl {\n"
     "  color: #8b949e;\n"
-    "  font-size: 10px;\n"
+    "  font-weight: 600;\n"
+    "  font-size: 11px;\n"
     "  padding: 0 2px;\n"
     "}\n"
     ".n210-btn {\n"
     "  background: #21262d;\n"
-    "  color: #8b949e;\n"
+    "  color: #c9d1d9;\n"
     "  border: 1px solid #30363d;\n"
     "  border-radius: 3px;\n"
-    "  padding: 1px 4px;\n"
-    "  min-height: 16px;\n"
-    "  min-width: 12px;\n"
-    "  font-size: 9.5px;\n"
+    "  padding: 2px 4px;\n"
+    "  min-height: 20px;\n"
+    "  min-width: 14px;\n"
+    "  font-size: 11.5px;\n"
+    "  font-weight: 600;\n"
     "  box-shadow: none;\n"
     "  text-shadow: none;\n"
     "}\n"
-    ".n210-btn:hover { background: #30363d; color: #e6edf3; }\n"
+    ".n210-btn:hover { background: #30363d; color: #ffffff; }\n"
     ".n210-btn-gem { background: #0d2b26; color: #00e5b0; border-color: #00e5b0; }\n"
     ".n210-btn-term { background: #0d2336; color: #5cc8ff; border-color: #5cc8ff; }\n"
-    ".n210-btn-toggle { background: #1c2430; color: #f2cc60; border-color: #4b5563; font-weight: bold; }\n"
-    ".n210-btn-grab { background: #112a2e; color: #5cc8ff; border-color: #2b7a8b; font-weight: bold; }\n"
-    ".n210-btn-grab:hover { background: #173a40; color: #8ee0ff; border-color: #5cc8ff; }\n"
+    ".n210-btn-toggle { background: #1c2430; color: #f2cc60; border-color: #f2cc60; font-weight: bold; }\n"
+    ".n210-btn-grab { background: #112a2e; color: #5cc8ff; border-color: #5cc8ff; font-weight: bold; }\n"
+    ".n210-btn-grab:hover { background: #173a40; color: #8ee0ff; border-color: #8ee0ff; }\n"
     ".n210-btn-layout { background: #2a2210; color: #f2cc60; border-color: #f2cc60; }\n"
     ".n210-btn-nav { color: #e6edf3; }\n"
-    ".n210-btn-close { background: #2d1619; color: #f85149; border-color: #f85149; }\n"
-    ".n210-btn-close:hover { background: #491e23; color: #ff7b72; }\n"
-    ".n210-status { color: #8b949e; font-size: 9.5px; padding: 0 2px; }\n"
+    ".n210-btn-close { background: #2d1619; color: #ff7b72; border-color: #f85149; }\n"
+    ".n210-btn-close:hover { background: #491e23; color: #ffffff; }\n"
+    ".n210-status { color: #8b949e; font-size: 11px; font-weight: bold; padding: 0 2px; }\n"
     "paned > separator { background-color: #30363d; min-width: 2px; min-height: 2px; }\n"
     "dialog.n210-dlg { background-color: #161b22; color: #e6edf3; }\n"
     "dialog.n210-dlg label { color: #e6edf3; }\n"
@@ -122,9 +124,6 @@ static const char *g_css_app =
 
 static const char *g_gemini_light_css =
     "*, *::before, *::after {\n"
-    "  animation-duration: 0.001ms !important;\n"
-    "  animation-iteration-count: 1 !important;\n"
-    "  transition-duration: 0.001ms !important;\n"
     "  scroll-behavior: auto !important;\n"
     "  backdrop-filter: none !important;\n"
     "  -webkit-backdrop-filter: none !important;\n"
@@ -132,9 +131,6 @@ static const char *g_gemini_light_css =
     ":root, html, body {\n"
     "  scrollbar-width: thin !important;\n"
     "  scrollbar-color: #30363d #0c0e12 !important;\n"
-    "}\n"
-    "hallucination-disclaimer, .disclaimer-container, [data-test-id='disclaimer'] {\n"
-    "  display: none !important;\n"
     "}\n";
 
 static void mkdir_p(const char *path) {
@@ -959,17 +955,13 @@ int main(int argc, char **argv) {
     gtk_style_context_add_class(gtk_widget_get_style_context(st.header_box), "n210-hdr");
     gtk_box_pack_start(GTK_BOX(vbox), st.header_box, FALSE, FALSE, 0);
 
-    GtkWidget *brand = gtk_label_new("N210");
-    gtk_style_context_add_class(gtk_widget_get_style_context(brand), "n210-brand");
-    gtk_box_pack_start(GTK_BOX(st.header_box), brand, FALSE, FALSE, 0);
-
-    st.btn_gem = gtk_button_new_with_label("Джеміні / Gemini");
+    st.btn_gem = gtk_button_new_with_label("Джеміні/AI");
     gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_gem), "n210-btn");
     gtk_widget_set_can_focus(st.btn_gem, FALSE);
     g_signal_connect(st.btn_gem, "clicked", G_CALLBACK(on_btn_gem_clicked), &st);
     gtk_box_pack_start(GTK_BOX(st.header_box), st.btn_gem, FALSE, FALSE, 0);
 
-    st.btn_toggle = gtk_button_new_with_label("F12 ⇄");
+    st.btn_toggle = gtk_button_new_with_label("F12⇄");
     gtk_widget_set_tooltip_text(st.btn_toggle, "F12: Перемкнути фокус Джеміні ⇄ Термінал / Switch Pane");
     gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_toggle), "n210-btn");
     gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_toggle), "n210-btn-toggle");
@@ -977,13 +969,13 @@ int main(int argc, char **argv) {
     g_signal_connect(st.btn_toggle, "clicked", G_CALLBACK(on_btn_toggle_clicked), &st);
     gtk_box_pack_start(GTK_BOX(st.header_box), st.btn_toggle, FALSE, FALSE, 0);
 
-    st.btn_term = gtk_button_new_with_label("Термінал / Term");
+    st.btn_term = gtk_button_new_with_label("Терм/Term");
     gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_term), "n210-btn");
     gtk_widget_set_can_focus(st.btn_term, FALSE);
     g_signal_connect(st.btn_term, "clicked", G_CALLBACK(on_btn_term_clicked), &st);
     gtk_box_pack_start(GTK_BOX(st.header_box), st.btn_term, FALSE, FALSE, 0);
 
-    st.btn_grab = gtk_button_new_with_label("F3 Терм→ШІ / Grab");
+    st.btn_grab = gtk_button_new_with_label("F3→ШІ/Grab");
     gtk_widget_set_tooltip_text(st.btn_grab, "F3: Перенести вивід терміналу в поле Джеміні / Send output to Gemini");
     gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_grab), "n210-btn");
     gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_grab), "n210-btn-grab");
@@ -991,7 +983,8 @@ int main(int argc, char **argv) {
     g_signal_connect(st.btn_grab, "clicked", G_CALLBACK(on_btn_grab_clicked), &st);
     gtk_box_pack_start(GTK_BOX(st.header_box), st.btn_grab, FALSE, FALSE, 0);
 
-    GtkWidget *lbl_lay = gtk_label_new("Макет F11 / Split:");
+    GtkWidget *lbl_lay = gtk_label_new("F11:");
+    gtk_widget_set_tooltip_text(lbl_lay, "F11: Змінити макет / Switch Split Layout");
     gtk_style_context_add_class(gtk_widget_get_style_context(lbl_lay), "n210-lbl");
     gtk_box_pack_start(GTK_BOX(st.header_box), lbl_lay, FALSE, FALSE, 0);
 
@@ -1008,7 +1001,7 @@ int main(int argc, char **argv) {
     gtk_style_context_add_class(gtk_widget_get_style_context(st.status_lbl), "n210-status");
     gtk_box_pack_start(GTK_BOX(st.header_box), st.status_lbl, TRUE, TRUE, 0);
 
-    st.btn_help = gtk_button_new_with_label("F1 ?");
+    st.btn_help = gtk_button_new_with_label("F1?");
     gtk_widget_set_tooltip_text(st.btn_help, "F1: Усі гарячі клавіші / Shortcuts Help");
     gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_help), "n210-btn");
     gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_help), "n210-btn-nav");
@@ -1024,14 +1017,14 @@ int main(int argc, char **argv) {
     g_signal_connect(st.btn_back, "clicked", G_CALLBACK(on_btn_back_clicked), &st);
     gtk_box_pack_start(GTK_BOX(st.header_box), st.btn_back, FALSE, FALSE, 0);
 
-    st.btn_reload = gtk_button_new_with_label("Онов / Reload");
+    st.btn_reload = gtk_button_new_with_label("Онов/Reload");
     gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_reload), "n210-btn");
     gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_reload), "n210-btn-nav");
     gtk_widget_set_can_focus(st.btn_reload, FALSE);
     g_signal_connect(st.btn_reload, "clicked", G_CALLBACK(on_btn_reload_clicked), &st);
     gtk_box_pack_start(GTK_BOX(st.header_box), st.btn_reload, FALSE, FALSE, 0);
 
-    st.btn_close = gtk_button_new_with_label("Закр / X");
+    st.btn_close = gtk_button_new_with_label("Закр/X");
     gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_close), "n210-btn");
     gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_close), "n210-btn-close");
     gtk_widget_set_can_focus(st.btn_close, FALSE);
@@ -1055,8 +1048,12 @@ int main(int argc, char **argv) {
         "base-cache-directory", cache_sub,
         NULL
     );
+    /* Disable ITP so cross-site Google auth & clients6.google.com Gemini streams never stall */
+    webkit_website_data_manager_set_itp_enabled(wdm, FALSE);
+    webkit_website_data_manager_set_persistent_credential_storage_enabled(wdm, TRUE);
+
     WebKitWebContext *wctx = webkit_web_context_new_with_website_data_manager(wdm);
-    webkit_web_context_set_cache_model(wctx, WEBKIT_CACHE_MODEL_DOCUMENT_VIEWER);
+    webkit_web_context_set_cache_model(wctx, WEBKIT_CACHE_MODEL_DOCUMENT_BROWSER);
 
     const char *langs[] = { "uk-UA", "uk", "en-US", "en", NULL };
     webkit_web_context_set_preferred_languages(wctx, langs);
@@ -1084,10 +1081,17 @@ int main(int argc, char **argv) {
     WebKitSettings *wset = webkit_settings_new();
     webkit_settings_set_hardware_acceleration_policy(wset, WEBKIT_HARDWARE_ACCELERATION_POLICY_NEVER);
     webkit_settings_set_enable_smooth_scrolling(wset, FALSE);
+    webkit_settings_set_enable_webgl(wset, FALSE);
     webkit_settings_set_enable_developer_extras(wset, FALSE);
     webkit_settings_set_enable_page_cache(wset, FALSE);
+    webkit_settings_set_enable_html5_local_storage(wset, TRUE);
+    webkit_settings_set_enable_html5_database(wset, TRUE);
+    webkit_settings_set_javascript_can_access_clipboard(wset, TRUE);
     webkit_settings_set_media_playback_requires_user_gesture(wset, TRUE);
     webkit_settings_set_javascript_can_open_windows_automatically(wset, FALSE);
+    webkit_settings_set_user_agent(
+        wset, "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
+    );
 
     st.webview = WEBKIT_WEB_VIEW(g_object_new(
         WEBKIT_TYPE_WEB_VIEW,
