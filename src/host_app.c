@@ -39,13 +39,17 @@ typedef struct {
     VteTerminal *vte;
 
     GtkWidget *btn_gem;
+    GtkWidget *btn_toggle;
     GtkWidget *btn_term;
+    GtkWidget *btn_grab;
     GtkWidget *btn_layouts[LAYOUT_COUNT];
+    GtkWidget *btn_help;
     GtkWidget *btn_back;
     GtkWidget *btn_reload;
     GtkWidget *btn_close;
 
     GtkWidget *status_lbl;
+    guint status_timer_id;
 
     split_layout_t layout;
     split_layout_t last_split;
@@ -65,8 +69,8 @@ static const char *g_layout_labels[LAYOUT_COUNT] = {
     "62/38",
     "75/25",
     "35/65",
-    "ШІ / AI",
-    "Т / Term"
+    "ШІ/AI",
+    "Т/Term"
 };
 
 static const char *g_css_app =
@@ -74,7 +78,7 @@ static const char *g_css_app =
     ".n210-hdr {\n"
     "  background-color: #161b22;\n"
     "  border-bottom: 1px solid #30363d;\n"
-    "  padding: 2px 4px;\n"
+    "  padding: 2px 3px;\n"
     "  min-height: 22px;\n"
     "}\n"
     ".n210-brand {\n"
@@ -96,19 +100,25 @@ static const char *g_css_app =
     "  padding: 1px 4px;\n"
     "  min-height: 16px;\n"
     "  min-width: 12px;\n"
-    "  font-size: 10px;\n"
+    "  font-size: 9.5px;\n"
     "  box-shadow: none;\n"
     "  text-shadow: none;\n"
     "}\n"
     ".n210-btn:hover { background: #30363d; color: #e6edf3; }\n"
     ".n210-btn-gem { background: #0d2b26; color: #00e5b0; border-color: #00e5b0; }\n"
     ".n210-btn-term { background: #0d2336; color: #5cc8ff; border-color: #5cc8ff; }\n"
+    ".n210-btn-toggle { background: #1c2430; color: #f2cc60; border-color: #4b5563; font-weight: bold; }\n"
+    ".n210-btn-grab { background: #112a2e; color: #5cc8ff; border-color: #2b7a8b; font-weight: bold; }\n"
+    ".n210-btn-grab:hover { background: #173a40; color: #8ee0ff; border-color: #5cc8ff; }\n"
     ".n210-btn-layout { background: #2a2210; color: #f2cc60; border-color: #f2cc60; }\n"
     ".n210-btn-nav { color: #e6edf3; }\n"
     ".n210-btn-close { background: #2d1619; color: #f85149; border-color: #f85149; }\n"
     ".n210-btn-close:hover { background: #491e23; color: #ff7b72; }\n"
-    ".n210-status { color: #8b949e; font-size: 10px; padding: 0 2px; }\n"
-    "paned > separator { background-color: #30363d; min-width: 2px; min-height: 2px; }\n";
+    ".n210-status { color: #8b949e; font-size: 9.5px; padding: 0 2px; }\n"
+    "paned > separator { background-color: #30363d; min-width: 2px; min-height: 2px; }\n"
+    "dialog.n210-dlg { background-color: #161b22; color: #e6edf3; }\n"
+    "dialog.n210-dlg label { color: #e6edf3; }\n"
+    "dialog.n210-dlg button { background: #21262d; color: #e6edf3; border: 1px solid #30363d; padding: 4px 12px; }\n";
 
 static const char *g_gemini_light_css =
     "*, *::before, *::after {\n"
@@ -219,13 +229,225 @@ static gboolean on_idle_apply_layout(gpointer data) {
     return G_SOURCE_REMOVE;
 }
 
+static gboolean on_status_timeout(gpointer data) {
+    app_state_t *st = (app_state_t *)data;
+    st->status_timer_id = 0;
+    if (st->status_lbl) {
+        gtk_label_set_markup(GTK_LABEL(st->status_lbl), "<span foreground='#00e5b0'>●</span>");
+    }
+    return G_SOURCE_REMOVE;
+}
+
+static void flash_status(app_state_t *st, const char *markup) {
+    if (!st->status_lbl) return;
+    if (st->status_timer_id) {
+        g_source_remove(st->status_timer_id);
+        st->status_timer_id = 0;
+    }
+    gtk_label_set_markup(GTK_LABEL(st->status_lbl), markup);
+    st->status_timer_id = g_timeout_add(2400, on_status_timeout, st);
+}
+
 static void focus_active_pane(app_state_t *st) {
     if (st->focus_left) {
         gtk_widget_grab_focus(GTK_WIDGET(st->webview));
+        static const char *js_focus =
+            "(function(){"
+            "var ae=document.activeElement;"
+            "if(!ae||ae===document.body||ae===document.documentElement){"
+            "var el=document.querySelector('rich-textarea [contenteditable=\"true\"],div.ql-editor[contenteditable=\"true\"],[role=\"textbox\"][contenteditable=\"true\"],textarea');"
+            "if(el)el.focus();"
+            "}})();";
+        webkit_web_view_evaluate_javascript(st->webview, js_focus, -1, NULL, NULL, NULL, NULL, NULL);
     } else {
         gtk_widget_grab_focus(GTK_WIDGET(st->vte));
     }
     update_header_styles(st);
+}
+
+static void toggle_active_pane(app_state_t *st) {
+    if (st->layout == LAYOUT_FULL_WEB) {
+        st->layout = st->last_split;
+        st->focus_left = false;
+        apply_layout(st);
+    } else if (st->layout == LAYOUT_FULL_TERM) {
+        st->layout = st->last_split;
+        st->focus_left = true;
+        apply_layout(st);
+    } else {
+        st->focus_left = !st->focus_left;
+    }
+    focus_active_pane(st);
+}
+
+static char *json_escape_str(const char *s) {
+    GString *out = g_string_sized_new(strlen(s) + 64);
+    g_string_append_c(out, '"');
+    for (const unsigned char *p = (const unsigned char *)s; *p; p++) {
+        unsigned char c = *p;
+        if (c == '"') g_string_append(out, "\\\"");
+        else if (c == '\\') g_string_append(out, "\\\\");
+        else if (c == '\n') g_string_append(out, "\\n");
+        else if (c == '\r') g_string_append(out, "\\r");
+        else if (c == '\t') g_string_append(out, "\\t");
+        else if (c < 0x20) g_string_append_printf(out, "\\u%04x", c);
+        else g_string_append_c(out, (char)c);
+    }
+    g_string_append_c(out, '"');
+    return g_string_free(out, FALSE);
+}
+
+static void on_grab_js_done(GObject *src, GAsyncResult *res, gpointer data) {
+    app_state_t *st = (app_state_t *)data;
+    GError *err = NULL;
+    JSCValue *val = webkit_web_view_evaluate_javascript_finish(WEBKIT_WEB_VIEW(src), res, &err);
+    gboolean ok = FALSE;
+    if (val) {
+        if (jsc_value_is_boolean(val)) {
+            ok = jsc_value_to_boolean(val);
+        }
+        g_object_unref(val);
+    }
+    if (err) g_error_free(err);
+    if (ok) {
+        flash_status(st, "<span foreground='#00e5b0'>✓→ШІ</span>");
+    } else {
+        flash_status(st, "<span foreground='#f2cc60'>✓Буфер/Clip</span>");
+    }
+}
+
+static void grab_terminal_to_gemini(app_state_t *st) {
+    char *raw = NULL;
+    if (vte_terminal_get_has_selection(st->vte)) {
+        raw = vte_terminal_get_text_selected(st->vte, VTE_FORMAT_TEXT);
+    } else {
+        glong cols = vte_terminal_get_column_count(st->vte);
+        glong cur_col = 0, cur_row = 0;
+        vte_terminal_get_cursor_position(st->vte, &cur_col, &cur_row);
+        (void)cur_col;
+        long start_row = cur_row > 55 ? cur_row - 55 : 0;
+        long end_col = cols > 0 ? cols - 1 : 80;
+        raw = vte_terminal_get_text_range_format(
+            st->vte, VTE_FORMAT_TEXT, start_row, 0, cur_row, end_col, NULL
+        );
+    }
+
+    if (!raw || !raw[0]) {
+        g_free(raw);
+        flash_status(st, "<span foreground='#8b949e'>Порожньо/Empty</span>");
+        return;
+    }
+
+    /* Trim trailing whitespace/blank lines */
+    size_t len = strlen(raw);
+    while (len > 0 && (raw[len - 1] == '\n' || raw[len - 1] == '\r' ||
+                       raw[len - 1] == ' ' || raw[len - 1] == '\t')) {
+        raw[--len] = '\0';
+    }
+    /* Skip leading blank lines */
+    char *body = raw;
+    while (*body == '\n' || *body == '\r') body++;
+    len = strlen(body);
+    if (len == 0) {
+        g_free(raw);
+        flash_status(st, "<span foreground='#8b949e'>Порожньо/Empty</span>");
+        return;
+    }
+
+    /* Limit size cleanly without cutting a UTF-8 sequence */
+    const size_t max_chars = 3200;
+    if (len > max_chars) {
+        body += (len - max_chars);
+        while (*body && (((unsigned char)*body & 0xC0) == 0x80)) body++;
+        char *nl = strchr(body, '\n');
+        if (nl && nl[1]) body = nl + 1;
+    }
+
+    GString *payload = g_string_new("Вивід терміналу / Terminal output:\n```bash\n");
+    g_string_append(payload, body);
+    g_string_append(payload, "\n```\n");
+
+    GtkClipboard *clip = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
+    if (clip) {
+        gtk_clipboard_set_text(clip, payload->str, (gint)payload->len);
+    }
+
+    if (st->layout == LAYOUT_FULL_TERM) {
+        st->layout = st->last_split;
+        apply_layout(st);
+    }
+    st->focus_left = true;
+    focus_active_pane(st);
+
+    char *escaped = json_escape_str(payload->str);
+    GString *js = g_string_new(
+        "(function(txt){"
+        "var el=document.querySelector('rich-textarea [contenteditable=\"true\"],div.ql-editor[contenteditable=\"true\"],[role=\"textbox\"][contenteditable=\"true\"],textarea');"
+        "if(!el)return false;"
+        "el.focus();"
+        "if(el.tagName==='TEXTAREA'||el.tagName==='INPUT'){"
+        "var cur=el.value||'';"
+        "el.value=cur?(cur+'\\n'+txt):txt;"
+        "el.dispatchEvent(new Event('input',{bubbles:true}));"
+        "return true;"
+        "}"
+        "var ex=(el.innerText||'').trim();"
+        "var add=ex?('\\n'+txt):txt;"
+        "var sel=window.getSelection();"
+        "if(sel){var r=document.createRange();r.selectNodeContents(el);r.collapse(false);sel.removeAllRanges();sel.addRange(r);}"
+        "var ok=false;"
+        "try{ok=document.execCommand&&document.execCommand('insertText',false,add);}catch(e){ok=false;}"
+        "if(!ok){el.textContent=(el.textContent||'')+add;el.dispatchEvent(new InputEvent('input',{bubbles:true,data:add,inputType:'insertText'}));}"
+        "el.scrollTop=el.scrollHeight;"
+        "return true;"
+        "})("
+    );
+    g_string_append(js, escaped);
+    g_string_append(js, ");");
+
+    webkit_web_view_evaluate_javascript(
+        st->webview, js->str, (gssize)js->len, NULL, NULL, NULL, on_grab_js_done, st
+    );
+
+    g_free(escaped);
+    g_string_free(js, TRUE);
+    g_string_free(payload, TRUE);
+    g_free(raw);
+}
+
+static void show_help_dialog(app_state_t *st) {
+    GtkWidget *dlg = gtk_dialog_new_with_buttons(
+        "Довідка / Hotkeys — N210",
+        GTK_WINDOW(st->win),
+        GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT,
+        "Закрити / Close (Esc)", GTK_RESPONSE_CLOSE,
+        NULL
+    );
+    gtk_style_context_add_class(gtk_widget_get_style_context(dlg), "n210-dlg");
+    gtk_window_set_resizable(GTK_WINDOW(dlg), FALSE);
+    GtkWidget *content = gtk_dialog_get_content_area(GTK_DIALOG(dlg));
+    gtk_container_set_border_width(GTK_CONTAINER(content), 12);
+
+    GtkWidget *lbl = gtk_label_new(NULL);
+    gtk_label_set_markup(
+        GTK_LABEL(lbl),
+        "<span size='large' weight='bold' foreground='#00e5b0'>Гарячі клавіші / Keyboard Shortcuts</span>\n\n"
+        "<tt><b>F12</b></tt>            Перемкнути фокус <b>Джеміні ⇄ Термінал</b> / Switch Pane\n"
+        "<tt><b>F3</b></tt>             Перенести вивід терміналу в поле Джеміні / Term → Gemini\n"
+        "<tt><b>F11</b></tt>            Змінити макет (50/50 · 62/38 · 75/25 · 35/65 · ШІ · Терм)\n"
+        "<tt><b>Ctrl+C</b></tt>         Копіювати (у Джеміні й терміналі з виділенням; без виділення — зупинити команду <tt>^C</tt>)\n"
+        "<tt><b>Ctrl+V</b></tt>         Вставити з буфера (і в Джеміні, і в терміналі! Також <tt>Ctrl+Shift+C/V</tt>)\n"
+        "<tt><b>Ctrl + / - / 0</b></tt> Масштаб сторінки Джеміні / Zoom\n"
+        "<tt><b>F1</b></tt>             Ця довідка / This help\n\n"
+        "<span foreground='#8b949e'>Працює однаково в українській і англійській розкладці!</span>"
+    );
+    gtk_label_set_line_wrap(GTK_LABEL(lbl), TRUE);
+    gtk_label_set_xalign(GTK_LABEL(lbl), 0.0f);
+    gtk_box_pack_start(GTK_BOX(content), lbl, TRUE, TRUE, 0);
+    gtk_widget_show_all(dlg);
+    gtk_dialog_run(GTK_DIALOG(dlg));
+    gtk_widget_destroy(dlg);
+    focus_active_pane(st);
 }
 
 static void on_btn_gem_clicked(GtkWidget *w, gpointer data) {
@@ -239,6 +461,11 @@ static void on_btn_gem_clicked(GtkWidget *w, gpointer data) {
     focus_active_pane(st);
 }
 
+static void on_btn_toggle_clicked(GtkWidget *w, gpointer data) {
+    (void)w;
+    toggle_active_pane((app_state_t *)data);
+}
+
 static void on_btn_term_clicked(GtkWidget *w, gpointer data) {
     (void)w;
     app_state_t *st = (app_state_t *)data;
@@ -248,6 +475,16 @@ static void on_btn_term_clicked(GtkWidget *w, gpointer data) {
     }
     st->focus_left = false;
     focus_active_pane(st);
+}
+
+static void on_btn_grab_clicked(GtkWidget *w, gpointer data) {
+    (void)w;
+    grab_terminal_to_gemini((app_state_t *)data);
+}
+
+static void on_btn_help_clicked(GtkWidget *w, gpointer data) {
+    (void)w;
+    show_help_dialog((app_state_t *)data);
 }
 
 static void on_btn_layout_clicked(GtkWidget *w, gpointer data) {
@@ -319,20 +556,64 @@ static gboolean on_webview_button_press(GtkWidget *w, GdkEventButton *ev, gpoint
     return FALSE;
 }
 
+static void on_vte_menu_copy(GtkMenuItem *mi, gpointer data) {
+    (void)mi;
+    app_state_t *st = (app_state_t *)data;
+    vte_terminal_copy_clipboard_format(st->vte, VTE_FORMAT_TEXT);
+    flash_status(st, "<span foreground='#00e5b0'>✓Коп</span>");
+}
+
+static void on_vte_menu_paste(GtkMenuItem *mi, gpointer data) {
+    (void)mi;
+    app_state_t *st = (app_state_t *)data;
+    vte_terminal_paste_clipboard(st->vte);
+    flash_status(st, "<span foreground='#5cc8ff'>✓Вст</span>");
+}
+
+static void on_vte_menu_grab(GtkMenuItem *mi, gpointer data) {
+    (void)mi;
+    grab_terminal_to_gemini((app_state_t *)data);
+}
+
+static void on_vte_menu_clear(GtkMenuItem *mi, gpointer data) {
+    (void)mi;
+    app_state_t *st = (app_state_t *)data;
+    vte_terminal_reset(st->vte, TRUE, TRUE);
+}
+
 static gboolean on_vte_button_press(GtkWidget *w, GdkEventButton *ev, gpointer data) {
     (void)w;
-    (void)ev;
     app_state_t *st = (app_state_t *)data;
     if (st->focus_left) {
         st->focus_left = false;
         update_header_styles(st);
+    }
+    if (ev->type == GDK_BUTTON_PRESS && ev->button == 3) {
+        GtkWidget *menu = gtk_menu_new();
+        GtkWidget *m_copy = gtk_menu_item_new_with_label("Копіювати / Copy (Ctrl+C)");
+        GtkWidget *m_paste = gtk_menu_item_new_with_label("Вставити / Paste (Ctrl+V)");
+        GtkWidget *m_grab = gtk_menu_item_new_with_label("Вивід → у Джеміні / Send to AI (F3)");
+        GtkWidget *m_clear = gtk_menu_item_new_with_label("Очистити термінал / Clear");
+        gtk_widget_set_sensitive(m_copy, vte_terminal_get_has_selection(st->vte));
+        g_signal_connect(m_copy, "activate", G_CALLBACK(on_vte_menu_copy), st);
+        g_signal_connect(m_paste, "activate", G_CALLBACK(on_vte_menu_paste), st);
+        g_signal_connect(m_grab, "activate", G_CALLBACK(on_vte_menu_grab), st);
+        g_signal_connect(m_clear, "activate", G_CALLBACK(on_vte_menu_clear), st);
+        gtk_menu_shell_append(GTK_MENU_SHELL(menu), m_copy);
+        gtk_menu_shell_append(GTK_MENU_SHELL(menu), m_paste);
+        gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new());
+        gtk_menu_shell_append(GTK_MENU_SHELL(menu), m_grab);
+        gtk_menu_shell_append(GTK_MENU_SHELL(menu), m_clear);
+        gtk_widget_show_all(menu);
+        gtk_menu_popup_at_pointer(GTK_MENU(menu), (GdkEvent *)ev);
+        return TRUE;
     }
     return FALSE;
 }
 
 static void on_webview_load_changed(WebKitWebView *wv, WebKitLoadEvent ev, gpointer data) {
     app_state_t *st = (app_state_t *)data;
-    if (st->status_lbl) {
+    if (st->status_lbl && !st->status_timer_id) {
         if (ev == WEBKIT_LOAD_STARTED || ev == WEBKIT_LOAD_COMMITTED) {
             gtk_label_set_markup(GTK_LABEL(st->status_lbl), "<span foreground='#f2cc60'>●</span>");
         } else if (ev == WEBKIT_LOAD_FINISHED) {
@@ -368,7 +649,7 @@ static gboolean on_webview_load_failed(
     );
     webkit_web_view_load_html(wv, html, st->home_url);
     g_free(html);
-    if (st->status_lbl) gtk_label_set_markup(GTK_LABEL(st->status_lbl), "<span foreground='#f85149'>●</span>");
+    flash_status(st, "<span foreground='#f85149'>●</span>");
     return TRUE;
 }
 
@@ -400,9 +681,43 @@ static void on_vte_spawn_cb(VteTerminal *vte, GPid pid, GError *err, gpointer da
     }
 }
 
+static bool match_key_c(const GdkEventKey *ev) {
+    return ev->keyval == GDK_KEY_c || ev->keyval == GDK_KEY_C ||
+           ev->keyval == GDK_KEY_Cyrillic_es || ev->keyval == GDK_KEY_Cyrillic_ES ||
+           ev->hardware_keycode == 54;
+}
+
+static bool match_key_v(const GdkEventKey *ev) {
+    return ev->keyval == GDK_KEY_v || ev->keyval == GDK_KEY_V ||
+           ev->keyval == GDK_KEY_Cyrillic_em || ev->keyval == GDK_KEY_Cyrillic_EM ||
+           ev->hardware_keycode == 55;
+}
+
+static bool match_key_x(const GdkEventKey *ev) {
+    return ev->keyval == GDK_KEY_x || ev->keyval == GDK_KEY_X ||
+           ev->keyval == GDK_KEY_Cyrillic_che || ev->keyval == GDK_KEY_Cyrillic_CHE ||
+           ev->hardware_keycode == 53;
+}
+
+static bool match_key_a(const GdkEventKey *ev) {
+    return ev->keyval == GDK_KEY_a || ev->keyval == GDK_KEY_A ||
+           ev->keyval == GDK_KEY_Cyrillic_ef || ev->keyval == GDK_KEY_Cyrillic_EF ||
+           ev->hardware_keycode == 38;
+}
+
 static gboolean on_window_key_press(GtkWidget *w, GdkEventKey *ev, gpointer data) {
     (void)w;
     app_state_t *st = (app_state_t *)data;
+
+    if (ev->keyval == GDK_KEY_F1) {
+        show_help_dialog(st);
+        return TRUE;
+    }
+
+    if (ev->keyval == GDK_KEY_F3) {
+        grab_terminal_to_gemini(st);
+        return TRUE;
+    }
 
     if (ev->keyval == GDK_KEY_F11) {
         st->layout = (split_layout_t)(((int)st->layout + 1) % LAYOUT_COUNT);
@@ -417,50 +732,69 @@ static gboolean on_window_key_press(GtkWidget *w, GdkEventKey *ev, gpointer data
     }
 
     if (ev->keyval == GDK_KEY_F12) {
-        if (st->layout == LAYOUT_FULL_WEB) {
-            st->layout = st->last_split;
-            st->focus_left = false;
-            apply_layout(st);
-        } else if (st->layout == LAYOUT_FULL_TERM) {
-            st->layout = st->last_split;
-            st->focus_left = true;
-            apply_layout(st);
-        } else {
-            st->focus_left = !st->focus_left;
-        }
-        focus_active_pane(st);
+        toggle_active_pane(st);
         return TRUE;
     }
 
-    /* Terminal copy/paste & zoom shortcuts */
-    if ((ev->state & GDK_CONTROL_MASK) && (ev->state & GDK_SHIFT_MASK) && !st->focus_left) {
-        if (ev->keyval == GDK_KEY_C || ev->keyval == GDK_KEY_c) {
-            vte_terminal_copy_clipboard_format(st->vte, VTE_FORMAT_TEXT);
-            return TRUE;
-        }
-        if (ev->keyval == GDK_KEY_V || ev->keyval == GDK_KEY_v) {
-            vte_terminal_paste_clipboard(st->vte);
-            return TRUE;
-        }
-    }
+    /* Layout-agnostic clipboard & editing shortcuts (English + Ukrainian layouts) */
+    if ((ev->state & GDK_CONTROL_MASK) && !(ev->state & GDK_MOD1_MASK)) {
+        bool shift = (ev->state & GDK_SHIFT_MASK) != 0;
 
-    if ((ev->state & GDK_CONTROL_MASK) && !(ev->state & GDK_SHIFT_MASK) && st->focus_left) {
-        if (ev->keyval == GDK_KEY_plus || ev->keyval == GDK_KEY_equal) {
-            st->zoom_level += 0.08;
-            if (st->zoom_level > 1.50) st->zoom_level = 1.50;
-            webkit_web_view_set_zoom_level(st->webview, st->zoom_level);
-            return TRUE;
-        }
-        if (ev->keyval == GDK_KEY_minus) {
-            st->zoom_level -= 0.08;
-            if (st->zoom_level < 0.65) st->zoom_level = 0.65;
-            webkit_web_view_set_zoom_level(st->webview, st->zoom_level);
-            return TRUE;
-        }
-        if (ev->keyval == GDK_KEY_0) {
-            st->zoom_level = 0.90;
-            webkit_web_view_set_zoom_level(st->webview, st->zoom_level);
-            return TRUE;
+        if (st->focus_left) {
+            if (match_key_c(ev)) {
+                webkit_web_view_execute_editing_command(st->webview, WEBKIT_EDITING_COMMAND_COPY);
+                flash_status(st, "<span foreground='#00e5b0'>✓Коп</span>");
+                return TRUE;
+            }
+            if (match_key_v(ev)) {
+                webkit_web_view_execute_editing_command(st->webview, WEBKIT_EDITING_COMMAND_PASTE);
+                flash_status(st, "<span foreground='#5cc8ff'>✓Вст</span>");
+                return TRUE;
+            }
+            if (!shift && match_key_x(ev)) {
+                webkit_web_view_execute_editing_command(st->webview, WEBKIT_EDITING_COMMAND_CUT);
+                return TRUE;
+            }
+            if (!shift && match_key_a(ev)) {
+                webkit_web_view_execute_editing_command(st->webview, WEBKIT_EDITING_COMMAND_SELECT_ALL);
+                return TRUE;
+            }
+            if (!shift) {
+                if (ev->keyval == GDK_KEY_plus || ev->keyval == GDK_KEY_equal) {
+                    st->zoom_level += 0.08;
+                    if (st->zoom_level > 1.50) st->zoom_level = 1.50;
+                    webkit_web_view_set_zoom_level(st->webview, st->zoom_level);
+                    return TRUE;
+                }
+                if (ev->keyval == GDK_KEY_minus) {
+                    st->zoom_level -= 0.08;
+                    if (st->zoom_level < 0.65) st->zoom_level = 0.65;
+                    webkit_web_view_set_zoom_level(st->webview, st->zoom_level);
+                    return TRUE;
+                }
+                if (ev->keyval == GDK_KEY_0) {
+                    st->zoom_level = 0.90;
+                    webkit_web_view_set_zoom_level(st->webview, st->zoom_level);
+                    return TRUE;
+                }
+            }
+        } else {
+            if (match_key_c(ev)) {
+                if (shift || vte_terminal_get_has_selection(st->vte)) {
+                    vte_terminal_copy_clipboard_format(st->vte, VTE_FORMAT_TEXT);
+                    if (!shift) vte_terminal_unselect_all(st->vte);
+                    flash_status(st, "<span foreground='#00e5b0'>✓Коп</span>");
+                    return TRUE;
+                }
+                /* No selection: send SIGINT even on Ukrainian layout */
+                vte_terminal_feed_child(st->vte, "\x03", 1);
+                return TRUE;
+            }
+            if (match_key_v(ev)) {
+                vte_terminal_paste_clipboard(st->vte);
+                flash_status(st, "<span foreground='#5cc8ff'>✓Вст</span>");
+                return TRUE;
+            }
         }
     }
 
@@ -625,7 +959,7 @@ int main(int argc, char **argv) {
     gtk_style_context_add_class(gtk_widget_get_style_context(st.header_box), "n210-hdr");
     gtk_box_pack_start(GTK_BOX(vbox), st.header_box, FALSE, FALSE, 0);
 
-    GtkWidget *brand = gtk_label_new("N210 ШІ / AI");
+    GtkWidget *brand = gtk_label_new("N210");
     gtk_style_context_add_class(gtk_widget_get_style_context(brand), "n210-brand");
     gtk_box_pack_start(GTK_BOX(st.header_box), brand, FALSE, FALSE, 0);
 
@@ -635,13 +969,29 @@ int main(int argc, char **argv) {
     g_signal_connect(st.btn_gem, "clicked", G_CALLBACK(on_btn_gem_clicked), &st);
     gtk_box_pack_start(GTK_BOX(st.header_box), st.btn_gem, FALSE, FALSE, 0);
 
+    st.btn_toggle = gtk_button_new_with_label("F12 ⇄");
+    gtk_widget_set_tooltip_text(st.btn_toggle, "F12: Перемкнути фокус Джеміні ⇄ Термінал / Switch Pane");
+    gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_toggle), "n210-btn");
+    gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_toggle), "n210-btn-toggle");
+    gtk_widget_set_can_focus(st.btn_toggle, FALSE);
+    g_signal_connect(st.btn_toggle, "clicked", G_CALLBACK(on_btn_toggle_clicked), &st);
+    gtk_box_pack_start(GTK_BOX(st.header_box), st.btn_toggle, FALSE, FALSE, 0);
+
     st.btn_term = gtk_button_new_with_label("Термінал / Term");
     gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_term), "n210-btn");
     gtk_widget_set_can_focus(st.btn_term, FALSE);
     g_signal_connect(st.btn_term, "clicked", G_CALLBACK(on_btn_term_clicked), &st);
     gtk_box_pack_start(GTK_BOX(st.header_box), st.btn_term, FALSE, FALSE, 0);
 
-    GtkWidget *lbl_lay = gtk_label_new("Макет / Split:");
+    st.btn_grab = gtk_button_new_with_label("F3 Терм→ШІ / Grab");
+    gtk_widget_set_tooltip_text(st.btn_grab, "F3: Перенести вивід терміналу в поле Джеміні / Send output to Gemini");
+    gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_grab), "n210-btn");
+    gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_grab), "n210-btn-grab");
+    gtk_widget_set_can_focus(st.btn_grab, FALSE);
+    g_signal_connect(st.btn_grab, "clicked", G_CALLBACK(on_btn_grab_clicked), &st);
+    gtk_box_pack_start(GTK_BOX(st.header_box), st.btn_grab, FALSE, FALSE, 0);
+
+    GtkWidget *lbl_lay = gtk_label_new("Макет F11 / Split:");
     gtk_style_context_add_class(gtk_widget_get_style_context(lbl_lay), "n210-lbl");
     gtk_box_pack_start(GTK_BOX(st.header_box), lbl_lay, FALSE, FALSE, 0);
 
@@ -657,6 +1007,14 @@ int main(int argc, char **argv) {
     gtk_label_set_xalign(GTK_LABEL(st.status_lbl), 0.0f);
     gtk_style_context_add_class(gtk_widget_get_style_context(st.status_lbl), "n210-status");
     gtk_box_pack_start(GTK_BOX(st.header_box), st.status_lbl, TRUE, TRUE, 0);
+
+    st.btn_help = gtk_button_new_with_label("F1 ?");
+    gtk_widget_set_tooltip_text(st.btn_help, "F1: Усі гарячі клавіші / Shortcuts Help");
+    gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_help), "n210-btn");
+    gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_help), "n210-btn-nav");
+    gtk_widget_set_can_focus(st.btn_help, FALSE);
+    g_signal_connect(st.btn_help, "clicked", G_CALLBACK(on_btn_help_clicked), &st);
+    gtk_box_pack_start(GTK_BOX(st.header_box), st.btn_help, FALSE, FALSE, 0);
 
     st.btn_back = gtk_button_new_with_label("←");
     gtk_widget_set_tooltip_text(st.btn_back, "Назад / Back");

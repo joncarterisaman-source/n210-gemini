@@ -249,7 +249,7 @@ env -u HOME "$GOOGLE_BIN" --help >/dev/null
 rm -f "$X11_TRAP_FILE"
 v_out=$(DISPLAY=":99" N210_FORCE_CPU_AGY=1 PATH="$WORK_DIR/mockbin:$WORK_DIR/mockx11:$BASE_PATH" "$LAUNCH_BIN" --version)
 case "$v_out" in
-    *"n210-gemini 1.5.0"* ) ;;
+    *"n210-gemini 1.5.1"* ) ;;
     *) echo "ERROR: Unexpected launch --version output: $v_out" >&2; exit 1 ;;
 esac
 case "$v_out" in
@@ -259,20 +259,20 @@ esac
 
 v_atom=$(DISPLAY=":99" N210_FORCE_NO_PCLMUL=1 PATH="$WORK_DIR/mockbin:$WORK_DIR/mockx11:$BASE_PATH" "$LAUNCH_BIN" --version)
 case "$v_atom" in
-    *"n210-gemini 1.5.0"*"WebKit Gemini"* ) ;;
+    *"n210-gemini 1.5.1"*"WebKit Gemini"* ) ;;
     *) echo "ERROR: Unexpected Atom N450 --version output: $v_atom" >&2; exit 1 ;;
 esac
 
 v_short=$(DISPLAY=":99" PATH="$WORK_DIR/mockx11:$BASE_PATH" env -u HOME "$LAUNCH_BIN" -v)
 case "$v_short" in
-    *"n210-gemini 1.5.0"*) ;;
+    *"n210-gemini 1.5.1"*) ;;
     *) echo "ERROR: Unexpected launch -v output: $v_short" >&2; exit 1 ;;
 esac
 [ ! -e "$X11_TRAP_FILE" ] || { echo "ERROR: X11 spawned during --version" >&2; exit 1; }
-[ "$("$GOOGLE_BIN" --version)" = "n210-gemini-google 1.5.0" ]
-[ "$("$C11_BIN" --version)" = "n210-gemini 1.5.0" ]
-[ "$("$C11_BIN" -V)" = "n210-gemini 1.5.0" ]
-[ "$("$REPO_DIR/n210-gemini-host" -v)" = "n210-gemini-host 1.5.0" ]
+[ "$("$GOOGLE_BIN" --version)" = "n210-gemini-google 1.5.1" ]
+[ "$("$C11_BIN" --version)" = "n210-gemini 1.5.1" ]
+[ "$("$C11_BIN" -V)" = "n210-gemini 1.5.1" ]
+[ "$("$REPO_DIR/n210-gemini-host" -v)" = "n210-gemini-host 1.5.1" ]
 
 # Bare n210-gemini without GEMINI_API_KEY and without --api must ALWAYS hand off to n210-gemini-launch,
 # EVEN when N210_TERM_PANE is inherited from the right terminal pane!
@@ -332,6 +332,7 @@ if command -v Xvfb >/dev/null 2>&1 && command -v icewm >/dev/null 2>&1 && comman
     sleep 0.4
     TEST_DATA="$WORK_DIR/live_webkit_data"
     VTE_OUT="$WORK_DIR/vte_typed.txt"
+    F3_PASTED="$WORK_DIR/f3_pasted.txt"
     DISPLAY="$XDISP" "$REPO_DIR/n210-gemini-host" -w 1024 -H 574 -u "about:blank" -d "$TEST_DATA" -S /bin/bash >/dev/null 2>&1 &
     HOST_PID=$!
     sleep 1.8
@@ -348,6 +349,18 @@ if command -v Xvfb >/dev/null 2>&1 && command -v icewm >/dev/null 2>&1 && comman
         DISPLAY="$XDISP" xdotool type --delay 5 "stty size > $VTE_OUT" 2>/dev/null || true
         DISPLAY="$XDISP" xdotool key Return 2>/dev/null || true
         sleep 0.35
+        # Press F3 to grab terminal output to clipboard + switch focus to Gemini, then F12 back to VTE and Ctrl+V!
+        DISPLAY="$XDISP" xdotool key F3 2>/dev/null || true
+        sleep 0.3
+        DISPLAY="$XDISP" xdotool key F12 2>/dev/null || true
+        sleep 0.25
+        DISPLAY="$XDISP" xdotool type --delay 5 "cat > $F3_PASTED" 2>/dev/null || true
+        DISPLAY="$XDISP" xdotool key Return 2>/dev/null || true
+        sleep 0.15
+        DISPLAY="$XDISP" xdotool key ctrl+v 2>/dev/null || true
+        sleep 0.2
+        DISPLAY="$XDISP" xdotool key Return ctrl+d 2>/dev/null || true
+        sleep 0.25
     fi
     kill "$HOST_PID" "$ICEWM_PID" "$XVFB_PID" >/dev/null 2>&1 || true
     wait "$HOST_PID" "$ICEWM_PID" "$XVFB_PID" >/dev/null 2>&1 || true
@@ -357,8 +370,9 @@ if command -v Xvfb >/dev/null 2>&1 && command -v icewm >/dev/null 2>&1 && comman
         [ "$NET_CLIENTS" -eq 1 ] || { echo "ERROR: Expected exactly 1 top-level window in _NET_CLIENT_LIST, got $NET_CLIENTS" >&2; exit 1; }
     fi
     [ -s "$VTE_OUT" ] || { echo "ERROR: VTE right-pane keyboard input failed after F12" >&2; exit 1; }
+    grep -q "Вивід терміналу" "$F3_PASTED" || { echo "ERROR: F3 grab or Ctrl+V paste into VTE failed: $(cat "$F3_PASTED" 2>/dev/null)" >&2; exit 1; }
 fi
-echo "[PASS] Case 1: Atom N450 self-contained single native window (GTK3+WebKit+VTE, F12 & VTE typing) verified"
+echo "[PASS] Case 1: Atom N450 self-contained single native window (GTK3+WebKit+VTE, F12, F3 & Ctrl+V) verified"
 
 export N210_FORCE_CPU_AGY=1
 
