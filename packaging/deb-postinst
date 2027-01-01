@@ -4,6 +4,7 @@ set -e
 # Remove stale manual /usr/local installs (e.g. from v1.0.0 tar.gz) so /usr/bin is never shadowed
 for f in \
     /usr/local/bin/n210-gemini \
+    /usr/local/bin/n210-gemini-host \
     /usr/local/bin/n210-gemini-google \
     /usr/local/bin/n210-gemini-launch \
     /usr/local/share/applications/n210-gemini.desktop

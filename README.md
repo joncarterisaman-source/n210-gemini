@@ -1,16 +1,17 @@
-# N210 Gemini v1.2.0
+# N210 Gemini v1.3.0
 
-50/50 спліт робочий простір для нетбука **Samsung N210** (Intel Atom N450, 2 GB RAM, 5400 RPM HDD, екран 1024×600, **antiX-26.1 / Debian 13 Trixie**, **IceWM 4.1.0**): ліворуч — **Google Gemini** (вхід через пошту і пароль Google без API-ключа), праворуч — інтерактивний термінал `bash`.
+**Єдине спільне вікно 50/50** для нетбука **Samsung N210** (Intel Atom N450, 2 GB RAM, 5400 RPM HDD, екран 1024×600, **antiX-26.1 / Debian 13 Trixie**, **IceWM 4.1.0**): ліворуч — **Google Gemini** (вхід через пошту і пароль Google без API-ключа), праворуч — вбудований термінал `xterm` + `bash` (перемикання фокусу по кліку або `F12`).
 
-50/50 split workspace tuned for Samsung N210 (Atom N450, 1024×600, antiX-26.1 / Debian 13, IceWM): Google Account sign-in (`gemini.google.com` on Atom N450 / CPUs without `pclmulqdq`, or `agy` CLI on newer CPUs — zero API key prompts) on the left + interactive `bash` on the right.
+Single unified X11 window (`n210-gemini-host`, 26 KB C11) with Google Account sign-in (`gemini.google.com` on Atom N450 / CPUs without `pclmulqdq`, zero API key prompts) on the left + embedded `xterm -into` (`bash`) on the right.
 
 ---
 
-## Основний режим: Вхід через Google-пошту (без `API_KEY`)
+## Основний режим: Єдине вікно + вхід через Google-пошту (без `API_KEY`)
 
-У **v1.2.0** програма **ніколи не запитує `GEMINI_API_KEY`** при звичайному запуску — ви входите лише своєю поштою та паролем Google:
-- **Чому на Samsung N210 (Intel Atom N450) більше не використовується `agy`?** Офіційний бінарник Google `agy` (362 МБ) вимагає інструкції процесора `pclmulqdq` (`go/sigill-fail-fast`) і падає з `Illegal instruction` на Atom N450. У **v1.2.0** програма автоматично перевіряє процесор: на Atom N450 (і за прапорцем `--web`) ліворуч (`512×574`) відкривається компактний безрамковий браузерний профіль **Google Gemini** (`https://gemini.google.com/app`, де вводиться ваша пошта і пароль Google), а праворуч (`512×574`) — легкий термінал `xterm` + `bash`.
-- На новіших процесорах із `pclmulqdq` також доступний термінальний режим `--agy` (`agy login`). При оновленні `install.sh` і `.deb` (`postinst`) автоматично прибирають старі копії з `/usr/local/bin`, оновлюють `~/.icewm/winoptions` і закривають застарілі сесії `tmux`.
+У **v1.3.0** програма відкриває **одне спільне вікно (`N210 Gemini`)** замість двох окремих вікон і **ніколи не запитує `GEMINI_API_KEY`**:
+- **Ліва половина (`50%`)**: компактний браузер (`gemini.google.com/app`, де вводиться ваша пошта і пароль Google) вбудовується всередину єдиного вікна [`n210-gemini-host`](src/host_x11.c).
+- **Права половина (`50%`)**: живий термінал `xterm -into` + `bash` усередині того ж вікна (клік або `F12` миттєво перемикає фокус).
+- На новіших процесорах із `pclmulqdq` також доступний режим `--agy` (`agy login`), а при оновленні `install.sh` і `.deb` (`postinst`) автоматично чистять старі копії з `/usr/local/bin` і застарілі сесії `tmux`.
 
 ### Перший запуск
 

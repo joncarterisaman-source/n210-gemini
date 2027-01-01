@@ -1,5 +1,6 @@
 # Build outputs
 /n210-gemini
+/n210-gemini-host
 /unit_tests
 *.o
 *.d

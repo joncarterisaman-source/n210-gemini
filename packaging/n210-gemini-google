@@ -9,7 +9,7 @@ export PATH
 
 SELF_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 
-N210_VERSION="1.2.0"
+N210_VERSION="1.3.0"
 FORCE_LOGIN=0
 FORCE_LOGOUT=0
 NO_BROWSER=0
