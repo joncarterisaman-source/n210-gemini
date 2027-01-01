@@ -9,6 +9,7 @@ export PATH
 
 SELF_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 
+N210_VERSION="1.1.1"
 FORCE_LOGIN=0
 FORCE_LOGOUT=0
 NO_BROWSER=0
@@ -25,6 +26,7 @@ print_help() {
   --no-browser           Вхід за посиланням без браузера
   --model <id>           Модель Gemini (за замовч. gemini-helium)
   --api-fallback <cmd>   Команда/шлях для режиму з API-ключем
+  -v, --version          Показати версію
   -h, --help             Показати цю довідку
 EOF
 }
@@ -70,6 +72,10 @@ while [ $# -gt 0 ]; do
         --api-fallback=*)
             API_FALLBACK="${1#--api-fallback=}"
             shift
+            ;;
+        -v|-V|--version)
+            printf 'n210-gemini-google %s\n' "$N210_VERSION"
+            exit 0
             ;;
         -h|--help)
             print_help

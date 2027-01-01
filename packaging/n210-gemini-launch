@@ -7,6 +7,7 @@ if [ -n "${HOME:-}" ]; then
 fi
 export PATH
 
+N210_VERSION="1.1.1"
 SELF="$0"
 TMUX_SOCKET="${N210_TMUX_SOCKET:-n210-gemini}"
 SESSION_NAME="${N210_SESSION_NAME:-n210}"
@@ -34,6 +35,20 @@ resolve_self() {
 SELF_REAL=$(resolve_self)
 SELF_DIR=$(CDPATH= cd -- "$(dirname -- "$SELF_REAL")" && pwd)
 
+print_version() {
+    printf 'n210-gemini %s\n' "$N210_VERSION"
+    if command -v agy >/dev/null 2>&1; then
+        agy_ver=$(agy --version 2>/dev/null | head -n 1 || true)
+        if [ -n "$agy_ver" ]; then
+            printf 'agy: %s\n' "$agy_ver"
+        else
+            printf 'agy: встановлено\n'
+        fi
+    else
+        printf 'agy: не встановлено\n'
+    fi
+}
+
 print_help() {
     cat <<'EOF'
 Використання: n210-gemini-launch [ОПЦІЇ]
@@ -50,6 +65,7 @@ print_help() {
   -k, --key-file <p>  Файл API-ключа (для режиму --api)
   -a, --ascii         ASCII-рамки (для режиму --api)
   --new               Перестворити tmux-сесію
+  -v, --version       Показати версію програми
   -h, --help          Показати цю довідку
 EOF
 }
@@ -169,6 +185,10 @@ parse_args() {
                 OPT_ASCII=1
                 HAS_MODE_FLAGS=1
                 shift
+                ;;
+            -v|-V|--version)
+                print_version
+                exit 0
                 ;;
             -h|--help)
                 print_help

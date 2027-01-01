@@ -5,7 +5,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-#define N210_VERSION "1.1.0"
+#define N210_VERSION "1.1.1"
 #define N210_DEFAULT_API_URL "https://generativelanguage.googleapis.com/v1/interactions"
 
 #ifndef PATH_MAX

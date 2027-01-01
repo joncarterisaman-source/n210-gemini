@@ -62,6 +62,11 @@ STATE_FILE="$STATE_FILE"
 LOG_FILE="$LOG_FILE"
 printf 'agy %s\n' "\$*" >> "\$LOG_FILE"
 
+if [ "\${1:-}" = "--version" ]; then
+    echo "1.6.7-mock"
+    exit 0
+fi
+
 if [ "\${1:-}" = "login" ]; then
     if [ "\${2:-}" = "--status" ]; then
         if [ -f "\$STATE_FILE" ]; then
@@ -224,7 +229,28 @@ done
 # Verify unset/empty HOME does not fail under set -u
 env -u HOME "$LAUNCH_BIN" --help >/dev/null
 env -u HOME "$GOOGLE_BIN" --help >/dev/null
-echo "[PASS] Case 0: Invalid/incompatible CLI flags rejected before X11 + unset HOME guard"
+
+# Verify --version / -v / -V across all commands without spawning X11
+rm -f "$X11_TRAP_FILE"
+v_out=$(DISPLAY=":99" PATH="$WORK_DIR/mockbin:$WORK_DIR/mockx11:$BASE_PATH" "$LAUNCH_BIN" --version)
+case "$v_out" in
+    *"n210-gemini 1.1.1"* ) ;;
+    *) echo "ERROR: Unexpected launch --version output: $v_out" >&2; exit 1 ;;
+esac
+case "$v_out" in
+    *"agy: 1.6.7-mock"* ) ;;
+    *) echo "ERROR: Missing agy version in launch --version output: $v_out" >&2; exit 1 ;;
+esac
+v_short=$(DISPLAY=":99" PATH="$WORK_DIR/mockx11:$BASE_PATH" env -u HOME "$LAUNCH_BIN" -v)
+case "$v_short" in
+    *"n210-gemini 1.1.1"*) ;;
+    *) echo "ERROR: Unexpected launch -v output: $v_short" >&2; exit 1 ;;
+esac
+[ ! -e "$X11_TRAP_FILE" ] || { echo "ERROR: X11 spawned during --version" >&2; exit 1; }
+[ "$("$GOOGLE_BIN" --version)" = "n210-gemini-google 1.1.1" ]
+[ "$("$C11_BIN" --version)" = "n210-gemini 1.1.1" ]
+[ "$("$C11_BIN" -V)" = "n210-gemini 1.1.1" ]
+echo "[PASS] Case 0: Invalid/incompatible CLI flags & --version/-v/-V verified before X11"
 
 echo "=== Case 1: Google Sign-In default mode + non-wrapped 63-col pane (capture-pane without -J) + nested TMUX ==="
 TMUX="/tmp/fake-nested,123,0" start_in_pty "$LAUNCH_BIN"

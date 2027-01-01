@@ -94,7 +94,7 @@ int main(int argc, char **argv) {
     };
 
     int opt = 0;
-    while ((opt = getopt_long(argc, argv, "m:k:ahv", long_opts, NULL)) != -1) {
+    while ((opt = getopt_long(argc, argv, "m:k:ahvV", long_opts, NULL)) != -1) {
         switch (opt) {
         case 'm':
             model_arg = optarg;
@@ -109,6 +109,7 @@ int main(int argc, char **argv) {
             print_help(argv[0]);
             return 0;
         case 'v':
+        case 'V':
             printf("n210-gemini %s\n", N210_VERSION);
             return 0;
         default:
