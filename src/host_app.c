@@ -32,6 +32,7 @@ typedef enum {
 typedef struct {
     GtkWidget *win;
     GtkWidget *header_box;
+    GtkWidget *header_center;
     GtkWidget *header_box2;
     GtkWidget *paned;
     GtkWidget *left_wrap;
@@ -143,7 +144,7 @@ static const char *g_gemini_light_css =
     "  box-shadow: none !important;\n"
     "  text-shadow: none !important;\n"
     "}\n"
-    "video, lottie-player { display: none !important; }\n"
+    "video, lottie-player, img[src*=\"glow_mask\"] { display: none !important; }\n"
     ":root, html, body {\n"
     "  scrollbar-width: thin !important;\n"
     "  scrollbar-color: #30363d #0c0e12 !important;\n"
@@ -164,7 +165,15 @@ static const char *g_fast_filter_json =
     "{\"trigger\":{\"url-filter\":\"^https?://([^/]+\\\\.)?googlesyndication\\\\.com/\"},\"action\":{\"type\":\"block\"}},"
     "{\"trigger\":{\"url-filter\":\"^https?://play\\\\.google\\\\.com/log\"},\"action\":{\"type\":\"block\"}},"
     "{\"trigger\":{\"url-filter\":\"^https?://www\\\\.google\\\\.com/measurement/\"},\"action\":{\"type\":\"block\"}},"
-    "{\"trigger\":{\"url-filter\":\"^https?://ogads-pa\\\\.clients6\\\\.google\\\\.com/\"},\"action\":{\"type\":\"block\"}}"
+    "{\"trigger\":{\"url-filter\":\"^https?://www\\\\.google\\\\.com/ccm/\"},\"action\":{\"type\":\"block\"}},"
+    "{\"trigger\":{\"url-filter\":\"^https?://www\\\\.google\\\\.com/pagead/\"},\"action\":{\"type\":\"block\"}},"
+    "{\"trigger\":{\"url-filter\":\"^https?://ogads-pa\\\\.clients6\\\\.google\\\\.com/\"},\"action\":{\"type\":\"block\"}},"
+    "{\"trigger\":{\"url-filter\":\"^https?://fundingchoicesmessages\\\\.google\\\\.com/\"},\"action\":{\"type\":\"block\"}},"
+    "{\"trigger\":{\"url-filter\":\"^https?://csp\\\\.withgoogle\\\\.com/\"},\"action\":{\"type\":\"block\"}},"
+    "{\"trigger\":{\"url-filter\":\"^https?://gemini\\\\.google\\\\.com/generate_204\"},\"action\":{\"type\":\"block\"}},"
+    "{\"trigger\":{\"url-filter\":\"^https?://fonts\\\\.googleapis\\\\.com/css2\\\\?family=Google\\\\+Sans\"},\"action\":{\"type\":\"block\"}},"
+    "{\"trigger\":{\"url-filter\":\"^https?://fonts\\\\.gstatic\\\\.com/s/googlesans\"},\"action\":{\"type\":\"block\"}},"
+    "{\"trigger\":{\"url-filter\":\"^https?://fonts\\\\.gstatic\\\\.com/s/roboto\"},\"action\":{\"type\":\"block\"}}"
     "]";
 
 static void on_filter_saved(GObject *src, GAsyncResult *res, gpointer data) {
@@ -200,7 +209,7 @@ static void on_filter_loaded(GObject *src, GAsyncResult *res, gpointer data) {
     }
     g_clear_error(&err);
     GBytes *bytes = g_bytes_new_static(g_fast_filter_json, strlen(g_fast_filter_json));
-    webkit_user_content_filter_store_save(ctx->store, "n210_fast_v1", bytes, NULL, on_filter_saved, ctx);
+    webkit_user_content_filter_store_save(ctx->store, "n210_fast_v2", bytes, NULL, on_filter_saved, ctx);
     g_bytes_unref(bytes);
 }
 
@@ -248,10 +257,12 @@ static void set_btn_class(GtkWidget *btn, const char *active_cls, bool active) {
 }
 
 static void update_header_styles(app_state_t *st) {
-    set_btn_class(st->btn_gem, "n210-btn-gem", st->focus_left);
-    set_btn_class(st->btn_term, "n210-btn-term", !st->focus_left);
+    if (st->btn_gem) set_btn_class(st->btn_gem, "n210-btn-gem", st->focus_left);
+    if (st->btn_term) set_btn_class(st->btn_term, "n210-btn-term", !st->focus_left);
     for (int i = 0; i < LAYOUT_COUNT; i++) {
-        set_btn_class(st->btn_layouts[i], "n210-btn-layout", (int)st->layout == i);
+        if (st->btn_layouts[i]) {
+            set_btn_class(st->btn_layouts[i], "n210-btn-layout", (int)st->layout == i);
+        }
     }
     if (st->btn_back && st->webview) {
         gtk_widget_set_sensitive(st->btn_back, webkit_web_view_can_go_back(st->webview));
@@ -322,7 +333,7 @@ static void focus_active_pane(app_state_t *st) {
             "(function(){"
             "var ae=document.activeElement;"
             "if(!ae||ae===document.body||ae===document.documentElement){"
-            "var el=document.querySelector('rich-textarea [contenteditable=\"true\"],div.ql-editor[contenteditable=\"true\"],[role=\"textbox\"][contenteditable=\"true\"],textarea');"
+            "var el=document.querySelector('rich-textarea [contenteditable=\"true\"],div.ql-editor[contenteditable=\"true\"],[role=\"textbox\"]:not(.ql-clipboard),textarea,[contenteditable=\"true\"]:not(.ql-clipboard)');"
             "if(el)el.focus();"
             "}})();";
         webkit_web_view_evaluate_javascript(st->webview, js_focus, -1, NULL, NULL, NULL, NULL, NULL);
@@ -449,7 +460,7 @@ static void grab_terminal_to_gemini(app_state_t *st) {
     char *escaped = json_escape_str(payload->str);
     GString *js = g_string_new(
         "(function(txt){"
-        "var el=document.querySelector('rich-textarea [contenteditable=\"true\"],div.ql-editor[contenteditable=\"true\"],[role=\"textbox\"][contenteditable=\"true\"],textarea');"
+        "var el=document.querySelector('rich-textarea [contenteditable=\"true\"],div.ql-editor[contenteditable=\"true\"],[role=\"textbox\"]:not(.ql-clipboard),textarea,[contenteditable=\"true\"]:not(.ql-clipboard)');"
         "if(!el)return false;"
         "el.focus();"
         "if(el.tagName==='TEXTAREA'||el.tagName==='INPUT'){"
@@ -962,6 +973,121 @@ int main(int argc, char **argv) {
         g_object_set(gtk_st, "gtk-application-prefer-dark-theme", TRUE, NULL);
     }
 
+    /* Pre-initialize WebKit & start loading Gemini IMMEDIATELY before building GTK UI & VTE */
+    char data_sub[PATH_MAX], cache_sub[PATH_MAX], filters_sub[PATH_MAX], cookie_file[PATH_MAX];
+    snprintf(data_sub, sizeof(data_sub), "%s/data", st.data_dir);
+    snprintf(cache_sub, sizeof(cache_sub), "%s/cache", st.data_dir);
+    snprintf(filters_sub, sizeof(filters_sub), "%s/filters", st.data_dir);
+    snprintf(cookie_file, sizeof(cookie_file), "%s/cookies.sqlite", st.data_dir);
+    mkdir_p(data_sub);
+    mkdir_p(cache_sub);
+    mkdir_p(filters_sub);
+
+    /* Keep WebKitWebProcess within 2 GiB Atom N450 RAM budget */
+    WebKitMemoryPressureSettings *mps = webkit_memory_pressure_settings_new();
+    webkit_memory_pressure_settings_set_memory_limit(mps, 384);
+    webkit_memory_pressure_settings_set_kill_threshold(mps, 0.98);
+    webkit_memory_pressure_settings_set_strict_threshold(mps, 0.78);
+    webkit_memory_pressure_settings_set_conservative_threshold(mps, 0.55);
+    webkit_website_data_manager_set_memory_pressure_settings(mps);
+    webkit_memory_pressure_settings_free(mps);
+
+    WebKitWebsiteDataManager *wdm = webkit_website_data_manager_new(
+        "base-data-directory", data_sub,
+        "base-cache-directory", cache_sub,
+        NULL
+    );
+    /* Disable ITP so cross-site Google auth & clients6.google.com Gemini streams never stall */
+    webkit_website_data_manager_set_itp_enabled(wdm, FALSE);
+    webkit_website_data_manager_set_persistent_credential_storage_enabled(wdm, TRUE);
+
+    WebKitWebContext *wctx = webkit_web_context_new_with_website_data_manager(wdm);
+    webkit_web_context_set_cache_model(wctx, WEBKIT_CACHE_MODEL_WEB_BROWSER);
+    webkit_web_context_set_spell_checking_enabled(wctx, FALSE);
+
+    const char *langs[] = { "uk-UA", "uk", "en-US", "en", NULL };
+    webkit_web_context_set_preferred_languages(wctx, langs);
+
+    /* Pre-warm DNS for core Gemini & Google Sign-In endpoints */
+    webkit_web_context_prefetch_dns(wctx, "gemini.google.com");
+    webkit_web_context_prefetch_dns(wctx, "www.gstatic.com");
+    webkit_web_context_prefetch_dns(wctx, "gemini.gstatic.com");
+    webkit_web_context_prefetch_dns(wctx, "fonts.gstatic.com");
+    webkit_web_context_prefetch_dns(wctx, "waa-pa.clients6.google.com");
+    webkit_web_context_prefetch_dns(wctx, "geminiweb-pa.clients6.google.com");
+    webkit_web_context_prefetch_dns(wctx, "accounts.google.com");
+
+    WebKitCookieManager *cm = webkit_website_data_manager_get_cookie_manager(wdm);
+    if (cm) {
+        webkit_cookie_manager_set_accept_policy(cm, WEBKIT_COOKIE_POLICY_ACCEPT_ALWAYS);
+        webkit_cookie_manager_set_persistent_storage(
+            cm, cookie_file, WEBKIT_COOKIE_PERSISTENT_STORAGE_SQLITE
+        );
+    }
+
+    const char *allow_gemini[] = { "https://gemini.google.com/*", NULL };
+    WebKitUserContentManager *ucm = webkit_user_content_manager_new();
+    WebKitUserStyleSheet *sheet = webkit_user_style_sheet_new(
+        g_gemini_light_css,
+        WEBKIT_USER_CONTENT_INJECT_ALL_FRAMES,
+        WEBKIT_USER_STYLE_LEVEL_USER,
+        allow_gemini,
+        NULL
+    );
+    webkit_user_content_manager_add_style_sheet(ucm, sheet);
+    webkit_user_style_sheet_unref(sheet);
+
+    WebKitUserContentFilterStore *fstore = webkit_user_content_filter_store_new(filters_sub);
+    filter_ctx_t *fctx = g_new0(filter_ctx_t, 1);
+    fctx->store = fstore;
+    fctx->ucm = g_object_ref(ucm);
+    webkit_user_content_filter_store_load(fstore, "n210_fast_v2", NULL, on_filter_loaded, fctx);
+
+    WebKitSettings *wset = webkit_settings_new();
+    webkit_settings_set_hardware_acceleration_policy(wset, WEBKIT_HARDWARE_ACCELERATION_POLICY_NEVER);
+    webkit_settings_set_enable_smooth_scrolling(wset, FALSE);
+    webkit_settings_set_enable_webgl(wset, FALSE);
+    webkit_settings_set_enable_media(wset, FALSE);
+    webkit_settings_set_enable_mediasource(wset, FALSE);
+    webkit_settings_set_enable_webaudio(wset, FALSE);
+    webkit_settings_set_enable_webrtc(wset, FALSE);
+    webkit_settings_set_enable_encrypted_media(wset, FALSE);
+    webkit_settings_set_enable_2d_canvas_acceleration(wset, FALSE);
+    webkit_settings_set_enable_media_stream(wset, FALSE);
+    webkit_settings_set_enable_media_capabilities(wset, FALSE);
+    webkit_settings_set_enable_back_forward_navigation_gestures(wset, FALSE);
+    webkit_settings_set_enable_tabs_to_links(wset, FALSE);
+    webkit_settings_set_enable_resizable_text_areas(wset, FALSE);
+    webkit_settings_set_enable_developer_extras(wset, FALSE);
+    webkit_settings_set_enable_page_cache(wset, FALSE);
+    webkit_settings_set_enable_html5_local_storage(wset, TRUE);
+    webkit_settings_set_enable_html5_database(wset, TRUE);
+    webkit_settings_set_javascript_can_access_clipboard(wset, TRUE);
+    webkit_settings_set_media_playback_requires_user_gesture(wset, TRUE);
+    webkit_settings_set_javascript_can_open_windows_automatically(wset, FALSE);
+    webkit_settings_set_user_agent(
+        wset, "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
+    );
+
+    st.webview = WEBKIT_WEB_VIEW(g_object_new(
+        WEBKIT_TYPE_WEB_VIEW,
+        "web-context", wctx,
+        "user-content-manager", ucm,
+        "settings", wset,
+        NULL
+    ));
+    GdkRGBA wv_bg = { 0.047, 0.055, 0.071, 1.0 };
+    webkit_web_view_set_background_color(st.webview, &wv_bg);
+    webkit_web_view_set_zoom_level(st.webview, st.zoom_level);
+
+    g_signal_connect(st.webview, "button-press-event", G_CALLBACK(on_webview_button_press), &st);
+    g_signal_connect(st.webview, "load-changed", G_CALLBACK(on_webview_load_changed), &st);
+    g_signal_connect(st.webview, "load-failed", G_CALLBACK(on_webview_load_failed), &st);
+    g_signal_connect(st.webview, "create", G_CALLBACK(on_webview_create), &st);
+
+    /* Kick off WebKit process spawn & TLS/HTML fetch while GTK UI & VTE build */
+    webkit_web_view_load_uri(st.webview, st.home_url);
+
     /* Detect monitor workarea if -w / -H unspecified */
     GdkDisplay *gdpy = gdk_display_get_default();
     if (gdpy && (st.req_w <= 0 || st.req_h <= 0)) {
@@ -1021,30 +1147,10 @@ int main(int argc, char **argv) {
     GtkWidget *vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     gtk_container_add(GTK_CONTAINER(st.win), vbox);
 
-    /* Top unified 2-row header bar (Ukrainian first, then English, 13px bold, 6px gaps) */
+    /* Top unified 2-row header bar: Row 1 centers [Джеміні / AI] [F12 ⇄] [Термінал / Term] */
     st.header_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
     gtk_style_context_add_class(gtk_widget_get_style_context(st.header_box), "n210-hdr");
     gtk_box_pack_start(GTK_BOX(vbox), st.header_box, FALSE, FALSE, 0);
-
-    st.btn_gem = gtk_button_new_with_label("Джеміні / AI");
-    gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_gem), "n210-btn");
-    gtk_widget_set_can_focus(st.btn_gem, FALSE);
-    g_signal_connect(st.btn_gem, "clicked", G_CALLBACK(on_btn_gem_clicked), &st);
-    gtk_box_pack_start(GTK_BOX(st.header_box), st.btn_gem, FALSE, FALSE, 0);
-
-    st.btn_toggle = gtk_button_new_with_label("F12 ⇄");
-    gtk_widget_set_tooltip_text(st.btn_toggle, "F12: Перемкнути фокус Джеміні ⇄ Термінал / Switch Pane");
-    gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_toggle), "n210-btn");
-    gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_toggle), "n210-btn-toggle");
-    gtk_widget_set_can_focus(st.btn_toggle, FALSE);
-    g_signal_connect(st.btn_toggle, "clicked", G_CALLBACK(on_btn_toggle_clicked), &st);
-    gtk_box_pack_start(GTK_BOX(st.header_box), st.btn_toggle, FALSE, FALSE, 0);
-
-    st.btn_term = gtk_button_new_with_label("Термінал / Term");
-    gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_term), "n210-btn");
-    gtk_widget_set_can_focus(st.btn_term, FALSE);
-    g_signal_connect(st.btn_term, "clicked", G_CALLBACK(on_btn_term_clicked), &st);
-    gtk_box_pack_start(GTK_BOX(st.header_box), st.btn_term, FALSE, FALSE, 0);
 
     st.btn_grab = gtk_button_new_with_label("F3 Терм→ШІ / Grab");
     gtk_widget_set_tooltip_text(st.btn_grab, "F3: Перенести вивід терміналу в поле Джеміні / Send output to Gemini");
@@ -1058,8 +1164,33 @@ int main(int argc, char **argv) {
     gtk_label_set_markup(GTK_LABEL(st.status_lbl), "<span foreground='#f2cc60'>⏳ Завант...</span>");
     gtk_label_set_xalign(GTK_LABEL(st.status_lbl), 0.0f);
     gtk_style_context_add_class(gtk_widget_get_style_context(st.status_lbl), "n210-status");
-    gtk_box_pack_start(GTK_BOX(st.header_box), st.status_lbl, TRUE, TRUE, 4);
+    gtk_box_pack_start(GTK_BOX(st.header_box), st.status_lbl, FALSE, FALSE, 2);
 
+    /* Centered primary pane switcher buttons */
+    st.header_center = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+    gtk_box_set_center_widget(GTK_BOX(st.header_box), st.header_center);
+
+    st.btn_gem = gtk_button_new_with_label("Джеміні / AI");
+    gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_gem), "n210-btn");
+    gtk_widget_set_can_focus(st.btn_gem, FALSE);
+    g_signal_connect(st.btn_gem, "clicked", G_CALLBACK(on_btn_gem_clicked), &st);
+    gtk_box_pack_start(GTK_BOX(st.header_center), st.btn_gem, FALSE, FALSE, 0);
+
+    st.btn_toggle = gtk_button_new_with_label("F12 ⇄");
+    gtk_widget_set_tooltip_text(st.btn_toggle, "F12: Перемкнути фокус Джеміні ⇄ Термінал / Switch Pane");
+    gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_toggle), "n210-btn");
+    gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_toggle), "n210-btn-toggle");
+    gtk_widget_set_can_focus(st.btn_toggle, FALSE);
+    g_signal_connect(st.btn_toggle, "clicked", G_CALLBACK(on_btn_toggle_clicked), &st);
+    gtk_box_pack_start(GTK_BOX(st.header_center), st.btn_toggle, FALSE, FALSE, 0);
+
+    st.btn_term = gtk_button_new_with_label("Термінал / Term");
+    gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_term), "n210-btn");
+    gtk_widget_set_can_focus(st.btn_term, FALSE);
+    g_signal_connect(st.btn_term, "clicked", G_CALLBACK(on_btn_term_clicked), &st);
+    gtk_box_pack_start(GTK_BOX(st.header_center), st.btn_term, FALSE, FALSE, 0);
+
+    /* Right navigation & exit controls */
     st.btn_close = gtk_button_new_with_label("Закр / X");
     gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_close), "n210-btn");
     gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_close), "n210-btn-close");
@@ -1082,7 +1213,7 @@ int main(int argc, char **argv) {
     g_signal_connect(st.btn_back, "clicked", G_CALLBACK(on_btn_back_clicked), &st);
     gtk_box_pack_end(GTK_BOX(st.header_box), st.btn_back, FALSE, FALSE, 0);
 
-    st.btn_help = gtk_button_new_with_label("F1 Довідка / ?");
+    st.btn_help = gtk_button_new_with_label("F1 Дов / ?");
     gtk_widget_set_tooltip_text(st.btn_help, "F1: Усі гарячі клавіші / Shortcuts Help");
     gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_help), "n210-btn");
     gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_help), "n210-btn-nav");
@@ -1116,102 +1247,6 @@ int main(int argc, char **argv) {
     st.paned = gtk_paned_new(GTK_ORIENTATION_HORIZONTAL);
     gtk_box_pack_start(GTK_BOX(vbox), st.paned, TRUE, TRUE, 0);
 
-    /* Persistent WebKit storage for Google Sign-In & disk cache */
-    char data_sub[PATH_MAX], cache_sub[PATH_MAX], filters_sub[PATH_MAX], cookie_file[PATH_MAX];
-    snprintf(data_sub, sizeof(data_sub), "%s/data", st.data_dir);
-    snprintf(cache_sub, sizeof(cache_sub), "%s/cache", st.data_dir);
-    snprintf(filters_sub, sizeof(filters_sub), "%s/filters", st.data_dir);
-    snprintf(cookie_file, sizeof(cookie_file), "%s/cookies.sqlite", st.data_dir);
-    mkdir_p(data_sub);
-    mkdir_p(cache_sub);
-    mkdir_p(filters_sub);
-
-    /* Keep WebKitWebProcess within 2 GiB Atom N450 RAM budget */
-    WebKitMemoryPressureSettings *mps = webkit_memory_pressure_settings_new();
-    webkit_memory_pressure_settings_set_memory_limit(mps, 384);
-    webkit_memory_pressure_settings_set_kill_threshold(mps, 0.98);
-    webkit_memory_pressure_settings_set_strict_threshold(mps, 0.78);
-    webkit_memory_pressure_settings_set_conservative_threshold(mps, 0.55);
-    webkit_website_data_manager_set_memory_pressure_settings(mps);
-    webkit_memory_pressure_settings_free(mps);
-
-    WebKitWebsiteDataManager *wdm = webkit_website_data_manager_new(
-        "base-data-directory", data_sub,
-        "base-cache-directory", cache_sub,
-        NULL
-    );
-    /* Disable ITP so cross-site Google auth & clients6.google.com Gemini streams never stall */
-    webkit_website_data_manager_set_itp_enabled(wdm, FALSE);
-    webkit_website_data_manager_set_persistent_credential_storage_enabled(wdm, TRUE);
-
-    WebKitWebContext *wctx = webkit_web_context_new_with_website_data_manager(wdm);
-    webkit_web_context_set_cache_model(wctx, WEBKIT_CACHE_MODEL_WEB_BROWSER);
-
-    const char *langs[] = { "uk-UA", "uk", "en-US", "en", NULL };
-    webkit_web_context_set_preferred_languages(wctx, langs);
-
-    WebKitCookieManager *cm = webkit_website_data_manager_get_cookie_manager(wdm);
-    if (cm) {
-        webkit_cookie_manager_set_accept_policy(cm, WEBKIT_COOKIE_POLICY_ACCEPT_ALWAYS);
-        webkit_cookie_manager_set_persistent_storage(
-            cm, cookie_file, WEBKIT_COOKIE_PERSISTENT_STORAGE_SQLITE
-        );
-    }
-
-    const char *allow_gemini[] = { "https://gemini.google.com/*", NULL };
-    WebKitUserContentManager *ucm = webkit_user_content_manager_new();
-    WebKitUserStyleSheet *sheet = webkit_user_style_sheet_new(
-        g_gemini_light_css,
-        WEBKIT_USER_CONTENT_INJECT_ALL_FRAMES,
-        WEBKIT_USER_STYLE_LEVEL_USER,
-        allow_gemini,
-        NULL
-    );
-    webkit_user_content_manager_add_style_sheet(ucm, sheet);
-    webkit_user_style_sheet_unref(sheet);
-
-    WebKitUserContentFilterStore *fstore = webkit_user_content_filter_store_new(filters_sub);
-    filter_ctx_t *fctx = g_new0(filter_ctx_t, 1);
-    fctx->store = fstore;
-    fctx->ucm = g_object_ref(ucm);
-    webkit_user_content_filter_store_load(fstore, "n210_fast_v1", NULL, on_filter_loaded, fctx);
-
-    WebKitSettings *wset = webkit_settings_new();
-    webkit_settings_set_hardware_acceleration_policy(wset, WEBKIT_HARDWARE_ACCELERATION_POLICY_NEVER);
-    webkit_settings_set_enable_smooth_scrolling(wset, FALSE);
-    webkit_settings_set_enable_webgl(wset, FALSE);
-    webkit_settings_set_enable_media(wset, FALSE);
-    webkit_settings_set_enable_mediasource(wset, FALSE);
-    webkit_settings_set_enable_webaudio(wset, FALSE);
-    webkit_settings_set_enable_webrtc(wset, FALSE);
-    webkit_settings_set_enable_encrypted_media(wset, FALSE);
-    webkit_settings_set_enable_developer_extras(wset, FALSE);
-    webkit_settings_set_enable_page_cache(wset, FALSE);
-    webkit_settings_set_enable_html5_local_storage(wset, TRUE);
-    webkit_settings_set_enable_html5_database(wset, TRUE);
-    webkit_settings_set_javascript_can_access_clipboard(wset, TRUE);
-    webkit_settings_set_media_playback_requires_user_gesture(wset, TRUE);
-    webkit_settings_set_javascript_can_open_windows_automatically(wset, FALSE);
-    webkit_settings_set_user_agent(
-        wset, "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
-    );
-
-    st.webview = WEBKIT_WEB_VIEW(g_object_new(
-        WEBKIT_TYPE_WEB_VIEW,
-        "web-context", wctx,
-        "user-content-manager", ucm,
-        "settings", wset,
-        NULL
-    ));
-    GdkRGBA wv_bg = { 0.047, 0.055, 0.071, 1.0 };
-    webkit_web_view_set_background_color(st.webview, &wv_bg);
-    webkit_web_view_set_zoom_level(st.webview, st.zoom_level);
-
-    g_signal_connect(st.webview, "button-press-event", G_CALLBACK(on_webview_button_press), &st);
-    g_signal_connect(st.webview, "load-changed", G_CALLBACK(on_webview_load_changed), &st);
-    g_signal_connect(st.webview, "load-failed", G_CALLBACK(on_webview_load_failed), &st);
-    g_signal_connect(st.webview, "create", G_CALLBACK(on_webview_create), &st);
-
     st.left_wrap = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     gtk_box_pack_start(GTK_BOX(st.left_wrap), GTK_WIDGET(st.webview), TRUE, TRUE, 0);
 
@@ -1243,9 +1278,6 @@ int main(int argc, char **argv) {
 
     gtk_widget_show_all(st.win);
     apply_layout(&st);
-
-    /* Start Gemini network/JS load immediately before spawning shell */
-    webkit_web_view_load_uri(st.webview, st.home_url);
 
     /* Spawn interactive shell inside built-in VTE */
     const char *vte_argv[] = { st.user_shell, "-i", NULL };

@@ -6,14 +6,14 @@
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#f4f6f9" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)">
-  <meta name="description" content="n210-gemini v1.6.0 — швидке завантаження Джеміні (блокувальник трекерів, дисковий кеш, ліміт RAM), великий жирний шрифт панелі 13px із проміжками, Ctrl+C/V, F3, F12, F1 та автоматична іконка.">
+  <meta name="description" content="n210-gemini v1.7.0 — кнопки Джеміні / F12 / Термінал по центру, швидкісне завантаження Джеміні (у 8x менше запитів, ранній DNS і старт до GTK/VTE), великий шрифт 13px.">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="n210-gemini v1.6.0 — N210 Джеміні + Термінал / Gemini + Terminal">
-  <meta property="og:description" content="Єдине цілісне GTK3-вікно для Samsung N210: швидкий вбудований WebKit (блокувальник трекерів, JS-кеш, RAM 384 МБ) + VTE, 13px панель із проміжками, без API-ключа.">
+  <meta property="og:title" content="n210-gemini v1.7.0 — N210 Джеміні + Термінал / Gemini + Terminal">
+  <meta property="og:description" content="Єдине цілісне GTK3-вікно для Samsung N210: кнопки Джеміні/F12/Термінал по центру, прискорене завантаження WebKit, 13px панель, без API-ключа.">
   <meta property="og:url" content="https://n210-split.cloud.run/">
   <meta name="twitter:card" content="summary">
   <link rel="icon" href="./n210-gemini.svg" type="image/svg+xml">
-  <title>n210-gemini v1.6.0 — N210 Джеміні + Термінал / Gemini + Terminal для Samsung N210</title>
+  <title>n210-gemini v1.7.0 — N210 Джеміні + Термінал / Gemini + Terminal для Samsung N210</title>
   <style>
     :root {
       --bg-light: #f4f6f9;
@@ -621,34 +621,34 @@
   <main class="container">
     <section class="hero">
       <div class="hero-inner">
-        <span class="chip">v1.6.0 · Samsung N210 · Atom N450 · antiX-26.1 / IceWM · Швидкий WebKit + VTE</span>
+        <span class="chip">v1.7.0 · Samsung N210 · Atom N450 · antiX-26.1 / IceWM · Швидкий WebKit + VTE</span>
         <h1 id="hero-title" style="display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;">
           <img src="./n210-gemini.png" alt="Іконка N210 Джеміні + Термінал" width="44" height="44" style="border-radius:10px;vertical-align:middle;">
           <span>N210 Джеміні + Термінал / Gemini + Terminal</span>
         </h1>
         <p class="hero-lead">
-          <strong>Повноцінна одно-віконна програма без Firefox і без API-ключа!</strong> Пришвидшене завантаження Джеміні (блокувальник трекерів, дисковий кеш JS, ліміт RAM <code>384 МБ</code>), великий жирний шрифт дворядкової панелі (<code>13px</code>) із проміжками, <code>Ctrl+C / Ctrl+V</code> у будь-якій розкладці, <strong><kbd>F12</kbd></strong> (перемикач зон), <strong><kbd>F3</kbd></strong> (термінал у Джеміні), <strong><kbd>F11</kbd></strong> (6 макетів), <strong><kbd>F1</kbd></strong> (довідка) та іконка на робочому столі й у меню.
+          <strong>Повноцінна одно-віконна програма без Firefox і без API-ключа!</strong> Кнопки <strong>Джеміні / F12 / Термінал по центру</strong>, прискорене завантаження Джеміні (~8x менше запитів, ранній DNS і старт WebKit до GTK/VTE, ліміт RAM <code>384 МБ</code>), великий жирний шрифт панелі (<code>13px</code>) із проміжками, <code>Ctrl+C / Ctrl+V</code> у будь-якій розкладці, <strong><kbd>F3</kbd></strong> (термінал у Джеміні), <strong><kbd>F11</kbd></strong> (6 макетів) та <strong><kbd>F1</kbd></strong> (довідка).
         </p>
 
         <div class="download-center">
           <a
             class="btn-download"
-            href="./downloads/n210-gemini-1.6.0.tar.gz"
-            download="n210-gemini-1.6.0.tar.gz"
+            href="./downloads/n210-gemini-1.7.0.tar.gz"
+            download="n210-gemini-1.7.0.tar.gz"
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
               <polyline points="7 10 12 15 17 10"/>
               <line x1="12" y1="15" x2="12" y2="3"/>
             </svg>
-            Завантажити / Download (tar.gz · 205 КБ)
+            Завантажити / Download (tar.gz · 206 КБ)
           </a>
 
           <div class="secondary-links">
             <a
               class="btn-secondary"
-              href="./downloads/n210-gemini_1.6.0_amd64.deb"
-              download="n210-gemini_1.6.0_amd64.deb"
+              href="./downloads/n210-gemini_1.7.0_amd64.deb"
+              download="n210-gemini_1.7.0_amd64.deb"
             >
               Пакет / Deb (59 КБ · 64-bit amd64)
             </a>
@@ -662,7 +662,7 @@
         </div>
 
         <div class="install-box">
-          <code id="install-cmd">curl -sLO https://n210-split.cloud.run/downloads/n210-gemini-1.6.0.tar.gz &amp;&amp; tar -xzf n210-gemini-1.6.0.tar.gz &amp;&amp; cd n210-gemini-1.6.0 &amp;&amp; ./install.sh</code>
+          <code id="install-cmd">curl -sLO https://n210-split.cloud.run/downloads/n210-gemini-1.7.0.tar.gz &amp;&amp; tar -xzf n210-gemini-1.7.0.tar.gz &amp;&amp; cd n210-gemini-1.7.0 &amp;&amp; ./install.sh</code>
           <button type="button" class="copy-btn" id="copy-btn">Копіювати / Copy</button>
           <span class="visually-hidden" id="copy-status" role="status" aria-live="polite"></span>
         </div>
@@ -671,12 +671,12 @@
           <summary>Контрольні суми SHA-256 / SHA-256 Checksums</summary>
           <div class="checksums-body">
             <p>
-              <code>n210-gemini-1.6.0.tar.gz</code>:<br>
-              <code>bb1b25ea17e829c1e9b96a9a671cfc85dbb5e65e37a4b735f214d01cb5988ce0</code>
+              <code>n210-gemini-1.7.0.tar.gz</code>:<br>
+              <code>7f160b4d7c7d035a9dc3e43da242d832be6d811c3780da40ec3cd1cda94864cf</code>
             </p>
             <p>
-              <code>n210-gemini_1.6.0_amd64.deb</code>:<br>
-              <code>300ad8a968487388d36590f7286a54dbf500b7513e04428dd65fe3d21978485e</code>
+              <code>n210-gemini_1.7.0_amd64.deb</code>:<br>
+              <code>d2320d21760b013290ac74825d334e9e065bdc763584d2a0580e37ad8eda4b76</code>
             </p>
             <p>
               <a href="./downloads/SHA256SUMS">Завантажити / Download SHA256SUMS</a> ·
@@ -695,14 +695,14 @@
           <ul>
             <li>
               <strong>Варіант A (<code>.tar.gz</code>, 32-bit і 64-bit)</strong> — збереться під Atom N450 через <code>gcc</code>:<br>
-              <code>tar -xzf n210-gemini-1.6.0.tar.gz &amp;&amp; cd n210-gemini-1.6.0 &amp;&amp; ./install.sh</code>
+              <code>tar -xzf n210-gemini-1.7.0.tar.gz &amp;&amp; cd n210-gemini-1.7.0 &amp;&amp; ./install.sh</code>
             </li>
             <li>
               <strong>Варіант B (<code>.deb</code>, 64-bit <code>amd64</code>)</strong>:<br>
-              <code>sudo apt update &amp;&amp; sudo apt install -y --reinstall ./n210-gemini_1.6.0_amd64.deb</code>
+              <code>sudo apt update &amp;&amp; sudo apt install -y --reinstall ./n210-gemini_1.7.0_amd64.deb</code>
             </li>
             <li>
-              <strong>Нове у v1.6.0</strong>: швидке завантаження Джеміні (нативний блокувальник трекерів і реклами <code>WebKitUserContentFilterStore</code>, дисковий JS-кеш <code>WEB_BROWSER</code>, ліміт RAM <code>384 МБ</code>, вимкнені медіа/WebRTC/WebGL, старт Джеміні до запуску shell, темне тло <code>#0c0e12</code>) та збільшена дворядкова панель <code>13px bold</code> із проміжками <code>6px</code> між кнопками.
+              <strong>Нове у v1.7.0</strong>: кнопки <code>Джеміні / AI · F12 ⇄ · Термінал / Term</code> винесено <strong>по центру</strong>; фільтр <code>n210_fast_v2</code> відсікає рекламу, аналітику, <code>ccm/collect</code>, <code>generate_204</code> і ~1 МБ важких TTF-шрифтів Google Sans (~8x менше запитів), WebKit і <code>prefetch_dns</code> стартують до побудови GTK/VTE, вимкнено <code>spellcheck</code> і <code>2d_canvas_acceleration</code>.
             </li>
             <li>
               <strong>Вхід поштою Google / Google Sign-In</strong>: при першому запуску натисніть «Увійти» зліва та введіть Google-пошту й пароль (cookies зберігаються). <code>API_KEY</code> не потрібен.
@@ -724,7 +724,7 @@
             Найпростіше — запустіть команду <code>curl</code> вище прямо в терміналі нетбука: вона сама завантажить архів, розпакує його та оновить програму без <code>git</code>.
           </p>
           <p>
-            Або перекиньте скачаний файл із телефону на нетбук (USB-кабель, флешка чи Telegram «Вибране») і запустіть <code>./install.sh</code> (або <code>sudo apt install -y ./n210-gemini_1.6.0_amd64.deb</code>).
+            Або перекиньте скачаний файл із телефону на нетбук (USB-кабель, флешка чи Telegram «Вибране») і запустіть <code>./install.sh</code> (або <code>sudo apt install -y ./n210-gemini_1.7.0_amd64.deb</code>).
           </p>
           <p>
             Кнопка <strong>Онов/Reload</strong> у панелі перезавантажує лише веб-частину Джеміні (без втрати роботи в терміналі <code>bash</code>). Правою кнопкою в терміналі відкривається меню: Копіювати / Вставити / Вивід → у Джеміні (<kbd>F3</kbd>).
@@ -878,7 +878,7 @@ NAME       TYPE SIZE USED PRIO
               <code>sudo apt remove -y n210-gemini</code>
             </li>
             <li>
-              <strong>Якщо встановлювали з архіву <code>.tar.gz</code></strong> (з теки <code>n210-gemini-1.6.0</code>):<br>
+              <strong>Якщо встановлювали з архіву <code>.tar.gz</code></strong> (з теки <code>n210-gemini-1.7.0</code>):<br>
               <code>sudo make uninstall</code><br>
               <small>(якщо ставили у домашню теку — <code>make PREFIX="$HOME/.local" uninstall</code>)</small>
             </li>
@@ -911,7 +911,7 @@ NAME       TYPE SIZE USED PRIO
 
     <footer>
       <p>
-        n210-gemini v1.6.0 для Samsung N210 (antiX-26.1 / Debian 13 Trixie / IceWM 4.1.0) ·
+        n210-gemini v1.7.0 для Samsung N210 (antiX-26.1 / Debian 13 Trixie / IceWM 4.1.0) ·
         <a href="https://github.com/joncarterisaman-source/n210-gemini">GitHub: joncarterisaman-source/n210-gemini</a> ·
         <a href="./downloads/">Завантаження / Downloads</a>
       </p>
@@ -927,8 +927,8 @@ NAME       TYPE SIZE USED PRIO
 
       if (cmd && (window.location.protocol === "https:" ||
           (window.location.protocol === "http:" && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname)))) {
-        const pkgUrl = new URL("./downloads/n210-gemini-1.6.0.tar.gz", window.location.href).href;
-        cmd.textContent = "curl -sLO " + pkgUrl + " && tar -xzf n210-gemini-1.6.0.tar.gz && cd n210-gemini-1.6.0 && ./install.sh";
+        const pkgUrl = new URL("./downloads/n210-gemini-1.7.0.tar.gz", window.location.href).href;
+        cmd.textContent = "curl -sLO " + pkgUrl + " && tar -xzf n210-gemini-1.7.0.tar.gz && cd n210-gemini-1.7.0 && ./install.sh";
       }
 
       if (tableWrap) {
