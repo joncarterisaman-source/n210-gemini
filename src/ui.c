@@ -829,7 +829,7 @@ static void render_overlay(ui_ctx_t *ui) {
         return;
     }
 
-    int mh = (ui->overlay == OVERLAY_HELP) ? 20 : 10;
+    int mh = (ui->overlay == OVERLAY_HELP) ? 20 : 11;
     int mw = 58;
     if (mw > ui->term_cols - 2) mw = ui->term_cols - 2;
     if (mh > ui->term_rows - 2) mh = ui->term_rows - 2;
@@ -870,7 +870,7 @@ static void render_overlay(ui_ctx_t *ui) {
             ui_mvadd_utf8_cols(w, 3 + i, 2, lines[i], (size_t)-1, mw - 4);
         }
     } else if (ui->overlay == OVERLAY_KEY) {
-        ui_mvadd_utf8_cols(w, 1, 2, "Налаштування GEMINI_API_KEY",
+        ui_mvadd_utf8_cols(w, 1, 2, "Режим API-ключа (GEMINI_API_KEY)",
                            (size_t)-1, mw - 4);
         ui_mvadd_utf8_cols(w, 3, 2,
                            "Введіть ключ API (зберігається в chmod 0600):",
@@ -893,6 +893,11 @@ static void render_overlay(ui_ctx_t *ui) {
             if (ui->has_colors) wattroff(w, COLOR_PAIR(CP_ERROR) | A_BOLD);
         } else {
             ui_mvadd_utf8_cols(w, 7, 2, "Enter: Зберегти  |  Esc: Скасувати",
+                               (size_t)-1, mw - 4);
+        }
+        if (mh >= 11) {
+            ui_mvadd_utf8_cols(w, 9, 2,
+                               "Без ключа (через Google): n210-gemini-launch",
                                (size_t)-1, mw - 4);
         }
         wmove(w, 5, 3 + (int)show_n);

@@ -1,0 +1,48 @@
+#!/bin/sh
+set -e
+
+# Remove stale manual /usr/local installs (e.g. from v1.0.0 tar.gz) so /usr/bin is never shadowed
+for f in \
+    /usr/local/bin/n210-gemini \
+    /usr/local/bin/n210-gemini-google \
+    /usr/local/bin/n210-gemini-launch \
+    /usr/local/share/applications/n210-gemini.desktop
+do
+    [ -e "$f" ] && rm -f "$f" || true
+done
+[ -d /usr/local/share/n210-gemini ] && rm -rf /usr/local/share/n210-gemini || true
+
+# Fix or remove stale user .desktop files pointing to /usr/local/bin/n210-gemini-launch
+for d in /home/*/.local/share/applications/n210-gemini.desktop /root/.local/share/applications/n210-gemini.desktop; do
+    if [ -f "$d" ] && grep -q '/usr/local/bin/n210-gemini-launch' "$d" 2>/dev/null; then
+        rm -f "$d" || true
+    fi
+done
+
+# Stop any stale tmux sessions from earlier versions so next launch uses v1.1.2
+for sock in /tmp/tmux-*/n210-gemini; do
+    if [ -S "$sock" ] && command -v tmux >/dev/null 2>&1; then
+        tmux -S "$sock" kill-server >/dev/null 2>&1 || true
+    fi
+done
+
+# Add IceWM winoptions for borderless 1024x574 layout if SUDO_USER is present
+if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ] && [ -f /usr/share/n210-gemini/icewm-winoptions.snippet ]; then
+    target_home=$(getent passwd "$SUDO_USER" 2>/dev/null | cut -d: -f6 || true)
+    if [ -n "$target_home" ] && [ -d "$target_home" ]; then
+        icewm_dir="$target_home/.icewm"
+        winopts="$icewm_dir/winoptions"
+        if [ ! -f "$winopts" ] || ! grep -q "N210Gemini.N210Gemini.dTitleBar" "$winopts" 2>/dev/null; then
+            mkdir -p "$icewm_dir"
+            printf '\n' >> "$winopts"
+            cat /usr/share/n210-gemini/icewm-winoptions.snippet >> "$winopts"
+            chown -R "$SUDO_USER:$(id -gn "$SUDO_USER" 2>/dev/null || echo "$SUDO_USER")" "$icewm_dir" 2>/dev/null || true
+        fi
+    fi
+fi
+
+if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
+fi
+
+exit 0

@@ -234,6 +234,13 @@ case "$PREFIX" in
         ;;
 esac
 
+if command -v tmux >/dev/null 2>&1; then
+    if [ "$IS_SUDO_USER" -eq 1 ]; then
+        run_as_target tmux -L n210-gemini kill-server >/dev/null 2>&1 || true
+    fi
+    tmux -L n210-gemini kill-server >/dev/null 2>&1 || true
+fi
+
 if [ "$NEED_USER_DESKTOP" -eq 0 ]; then
     if command -v update-desktop-database >/dev/null 2>&1; then
         run_root update-desktop-database "${PREFIX}/share/applications" >/dev/null 2>&1 || true

@@ -9,7 +9,7 @@ export PATH
 
 SELF_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 
-N210_VERSION="1.1.1"
+N210_VERSION="1.1.2"
 FORCE_LOGIN=0
 FORCE_LOGOUT=0
 NO_BROWSER=0
@@ -131,9 +131,9 @@ launch_api_fallback() {
     if fb=$(resolve_api_fallback); then
         clear_screen
         if [ -n "$MODEL" ]; then
-            exec "$fb" --model "$MODEL"
+            exec "$fb" --api --model "$MODEL"
         else
-            exec "$fb"
+            exec "$fb" --api
         fi
     fi
     echo "Помилка: n210-gemini для API-режиму не знайдено." >&2
@@ -298,7 +298,7 @@ fi
 while true; do
     clear_screen
     printf '==========================================================\n'
-    printf '  N210 Gemini v1.1.0 — Вхід через Google\n'
+    printf '  N210 Gemini v%s — Вхід через Google\n' "$N210_VERSION"
     printf '==========================================================\n\n'
     printf '  Оберіть спосіб входу (API-ключ не потрібен):\n\n'
     printf '  [Enter / 1] Увійти через Google у браузері\n'

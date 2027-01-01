@@ -234,7 +234,7 @@ env -u HOME "$GOOGLE_BIN" --help >/dev/null
 rm -f "$X11_TRAP_FILE"
 v_out=$(DISPLAY=":99" PATH="$WORK_DIR/mockbin:$WORK_DIR/mockx11:$BASE_PATH" "$LAUNCH_BIN" --version)
 case "$v_out" in
-    *"n210-gemini 1.1.1"* ) ;;
+    *"n210-gemini 1.1.2"* ) ;;
     *) echo "ERROR: Unexpected launch --version output: $v_out" >&2; exit 1 ;;
 esac
 case "$v_out" in
@@ -243,14 +243,25 @@ case "$v_out" in
 esac
 v_short=$(DISPLAY=":99" PATH="$WORK_DIR/mockx11:$BASE_PATH" env -u HOME "$LAUNCH_BIN" -v)
 case "$v_short" in
-    *"n210-gemini 1.1.1"*) ;;
+    *"n210-gemini 1.1.2"*) ;;
     *) echo "ERROR: Unexpected launch -v output: $v_short" >&2; exit 1 ;;
 esac
 [ ! -e "$X11_TRAP_FILE" ] || { echo "ERROR: X11 spawned during --version" >&2; exit 1; }
-[ "$("$GOOGLE_BIN" --version)" = "n210-gemini-google 1.1.1" ]
-[ "$("$C11_BIN" --version)" = "n210-gemini 1.1.1" ]
-[ "$("$C11_BIN" -V)" = "n210-gemini 1.1.1" ]
-echo "[PASS] Case 0: Invalid/incompatible CLI flags & --version/-v/-V verified before X11"
+[ "$("$GOOGLE_BIN" --version)" = "n210-gemini-google 1.1.2" ]
+[ "$("$C11_BIN" --version)" = "n210-gemini 1.1.2" ]
+[ "$("$C11_BIN" -V)" = "n210-gemini 1.1.2" ]
+
+# Bare n210-gemini without GEMINI_API_KEY and without --api must hand off to n210-gemini-launch (not prompt for API key!)
+mkdir -p "$WORK_DIR/handoff_bin"
+cat > "$WORK_DIR/handoff_bin/n210-gemini-launch" <<'EOF'
+#!/bin/sh
+printf 'HANDOFF_LAUNCH %s\n' "$*"
+exit 0
+EOF
+chmod 0755 "$WORK_DIR/handoff_bin/n210-gemini-launch"
+ho_out=$(env -u GEMINI_API_KEY -u N210_TERM_PANE PATH="$WORK_DIR/handoff_bin:$BASE_PATH" "$C11_BIN" --model neon)
+[ "$ho_out" = "HANDOFF_LAUNCH --model neon" ] || { echo "ERROR: bare n210-gemini failed handoff: $ho_out" >&2; exit 1; }
+echo "[PASS] Case 0: Invalid/incompatible CLI flags, --version/-v/-V & bare n210-gemini handoff verified"
 
 echo "=== Case 1: Google Sign-In default mode + non-wrapped 63-col pane (capture-pane without -J) + nested TMUX ==="
 TMUX="/tmp/fake-nested,123,0" start_in_pty "$LAUNCH_BIN"

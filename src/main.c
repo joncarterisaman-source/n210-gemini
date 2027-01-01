@@ -83,8 +83,10 @@ int main(int argc, char **argv) {
     const char *model_arg = NULL;
     const char *key_file_arg = NULL;
     bool ascii_mode = false;
+    bool explicit_api = false;
 
     static const struct option long_opts[] = {
+        { "api",      no_argument,       NULL, 'A' },
         { "model",    required_argument, NULL, 'm' },
         { "key-file", required_argument, NULL, 'k' },
         { "ascii",    no_argument,       NULL, 'a' },
@@ -96,6 +98,9 @@ int main(int argc, char **argv) {
     int opt = 0;
     while ((opt = getopt_long(argc, argv, "m:k:ahvV", long_opts, NULL)) != -1) {
         switch (opt) {
+        case 'A':
+            explicit_api = true;
+            break;
         case 'm':
             model_arg = optarg;
             break;
@@ -118,15 +123,31 @@ int main(int argc, char **argv) {
         }
     }
 
-    if (!gemini_global_init()) {
-        fprintf(stderr, "Не вдалося ініціалізувати libcurl\n");
-        return 1;
-    }
-
     n210_config_t cfg = {0};
     config_init(&cfg, key_file_arg, model_arg, ascii_mode);
     char key_err[192] = "";
     config_load_api_key(&cfg, key_err, sizeof(key_err));
+
+    if (!explicit_api && !key_file_arg && cfg.api_key[0] == '\0' &&
+        getenv("N210_TERM_PANE") == NULL && getenv("N210_NO_LAUNCH_HANDOFF") == NULL) {
+        char *launch_argv[4];
+        int li = 0;
+        launch_argv[li++] = "n210-gemini-launch";
+        if (model_arg && model_arg[0] != '\0') {
+            launch_argv[li++] = "--model";
+            launch_argv[li++] = (char *)model_arg;
+        }
+        launch_argv[li] = NULL;
+        execvp("n210-gemini-launch", launch_argv);
+        execv("/usr/local/bin/n210-gemini-launch", launch_argv);
+        execv("/usr/bin/n210-gemini-launch", launch_argv);
+    }
+
+    if (!gemini_global_init()) {
+        fprintf(stderr, "Не вдалося ініціалізувати libcurl\n");
+        config_cleanup(&cfg);
+        return 1;
+    }
 
     chat_store_t store = {0};
     chat_store_init(&store);

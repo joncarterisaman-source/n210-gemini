@@ -7,7 +7,7 @@ if [ -n "${HOME:-}" ]; then
 fi
 export PATH
 
-N210_VERSION="1.1.1"
+N210_VERSION="1.1.2"
 SELF="$0"
 TMUX_SOCKET="${N210_TMUX_SOCKET:-n210-gemini}"
 SESSION_NAME="${N210_SESSION_NAME:-n210}"
@@ -262,7 +262,7 @@ run_tmux_session() {
             echo "Помилка: бінарний файл n210-gemini не знайдено." >&2
             exit 1
         }
-        set --
+        set -- --api
         [ -n "$OPT_MODEL" ] && set -- "$@" --model "$OPT_MODEL"
         [ -n "$OPT_KEY_FILE" ] && set -- "$@" --key-file "$OPT_KEY_FILE"
         [ "$OPT_ASCII" -eq 1 ] && set -- "$@" --ascii
@@ -291,7 +291,15 @@ run_tmux_session() {
         exec "$APP_BIN" "$@"
     fi
 
-    # Attach to existing session unless --new or mode/action flags were given
+    # Recreate stale tmux sessions created by older versions (e.g. 1.0.0)
+    if [ "$FORCE_NEW" -eq 0 ] && tmux -L "$TMUX_SOCKET" has-session -t "$SESSION_NAME" 2>/dev/null; then
+        sess_ver=$(tmux -L "$TMUX_SOCKET" show-environment -g N210_SESSION_VERSION 2>/dev/null || true)
+        if [ "$sess_ver" != "N210_SESSION_VERSION=$N210_VERSION" ]; then
+            FORCE_NEW=1
+        fi
+    fi
+
+    # Attach to existing session unless --new, mode flags, or version upgrade
     if [ "$FORCE_NEW" -eq 0 ] && tmux -L "$TMUX_SOCKET" has-session -t "$SESSION_NAME" 2>/dev/null; then
         tmux -L "$TMUX_SOCKET" set-environment -g PATH "$PATH" >/dev/null 2>&1 || true
         tmux -L "$TMUX_SOCKET" attach-session -t "$SESSION_NAME" || true
@@ -312,6 +320,7 @@ run_tmux_session() {
         sh -c 'stty -ixon 2>/dev/null || true; exec "$1" -i' sh "$USER_SHELL"
 
     tmux -L "$TMUX_SOCKET" set-environment -g PATH "$PATH" >/dev/null 2>&1 || true
+    tmux -L "$TMUX_SOCKET" set-environment -g N210_SESSION_VERSION "$N210_VERSION" >/dev/null 2>&1 || true
 
     TERM_PANE_ID=$(tmux -L "$TMUX_SOCKET" display-message -p -t "${SESSION_NAME}:0.0" '#{pane_id}')
 
