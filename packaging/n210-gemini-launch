@@ -7,7 +7,7 @@ if [ -n "${HOME:-}" ]; then
 fi
 export PATH
 
-N210_VERSION="1.7.0"
+N210_VERSION="1.8.0"
 SELF="$0"
 TMUX_SOCKET="${N210_TMUX_SOCKET:-n210-gemini}"
 SESSION_NAME="${N210_SESSION_NAME:-n210}"
@@ -574,12 +574,20 @@ run_web_split() {
     fi
 
     detect_workarea
-    detect_font
+    FONT_OPT="DejaVu Sans Mono"
+    FONT_SZ="9"
+    if [ -e /usr/share/fonts/X11/misc/ter-u12n.pcf.gz ] || [ -e /usr/share/fonts/truetype/terminus/TerminusTTF.ttf ]; then
+        FONT_OPT="Terminus"
+        FONT_SZ="10"
+    fi
     USER_SHELL="${SHELL:-/bin/bash}"
 
     export WEBKIT_DISABLE_COMPOSITING_MODE=1
     export WEBKIT_DISABLE_DMABUF_RENDERER=1
     export MALLOC_ARENA_MAX=2
+    export NO_AT_BRIDGE=1
+    export GTK_A11Y=none
+    export G_ENABLE_DIAGNOSTIC=0
 
     exec "$HOST_BIN" \
         -w "$WORK_W" \

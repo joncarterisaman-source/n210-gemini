@@ -110,7 +110,7 @@ fix_owner() {
     fi
 }
 
-echo "=== Встановлення / Install: n210-gemini v1.7.0 (Samsung N210 / antiX-26.1 / Debian 13) ==="
+echo "=== Встановлення / Install: n210-gemini v1.8.0 (Samsung N210 / antiX-26.1 / Debian 13) ==="
 
 # 1. Check / install dependencies
 if [ "$SKIP_DEPS" -eq 0 ] && command -v apt-get >/dev/null 2>&1; then

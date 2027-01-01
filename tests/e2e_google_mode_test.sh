@@ -249,7 +249,7 @@ env -u HOME "$GOOGLE_BIN" --help >/dev/null
 rm -f "$X11_TRAP_FILE"
 v_out=$(DISPLAY=":99" N210_FORCE_CPU_AGY=1 PATH="$WORK_DIR/mockbin:$WORK_DIR/mockx11:$BASE_PATH" "$LAUNCH_BIN" --version)
 case "$v_out" in
-    *"n210-gemini 1.7.0"* ) ;;
+    *"n210-gemini 1.8.0"* ) ;;
     *) echo "ERROR: Unexpected launch --version output: $v_out" >&2; exit 1 ;;
 esac
 case "$v_out" in
@@ -259,20 +259,20 @@ esac
 
 v_atom=$(DISPLAY=":99" N210_FORCE_NO_PCLMUL=1 PATH="$WORK_DIR/mockbin:$WORK_DIR/mockx11:$BASE_PATH" "$LAUNCH_BIN" --version)
 case "$v_atom" in
-    *"n210-gemini 1.7.0"*"WebKit Gemini"* ) ;;
+    *"n210-gemini 1.8.0"*"WebKit Gemini"* ) ;;
     *) echo "ERROR: Unexpected Atom N450 --version output: $v_atom" >&2; exit 1 ;;
 esac
 
 v_short=$(DISPLAY=":99" PATH="$WORK_DIR/mockx11:$BASE_PATH" env -u HOME "$LAUNCH_BIN" -v)
 case "$v_short" in
-    *"n210-gemini 1.7.0"*) ;;
+    *"n210-gemini 1.8.0"*) ;;
     *) echo "ERROR: Unexpected launch -v output: $v_short" >&2; exit 1 ;;
 esac
 [ ! -e "$X11_TRAP_FILE" ] || { echo "ERROR: X11 spawned during --version" >&2; exit 1; }
-[ "$("$GOOGLE_BIN" --version)" = "n210-gemini-google 1.7.0" ]
-[ "$("$C11_BIN" --version)" = "n210-gemini 1.7.0" ]
-[ "$("$C11_BIN" -V)" = "n210-gemini 1.7.0" ]
-[ "$("$REPO_DIR/n210-gemini-host" -v)" = "n210-gemini-host 1.7.0" ]
+[ "$("$GOOGLE_BIN" --version)" = "n210-gemini-google 1.8.0" ]
+[ "$("$C11_BIN" --version)" = "n210-gemini 1.8.0" ]
+[ "$("$C11_BIN" -V)" = "n210-gemini 1.8.0" ]
+[ "$("$REPO_DIR/n210-gemini-host" -v)" = "n210-gemini-host 1.8.0" ]
 
 # Bare n210-gemini without GEMINI_API_KEY and without --api must ALWAYS hand off to n210-gemini-launch,
 # EVEN when N210_TERM_PANE is inherited from the right terminal pane!

@@ -1,14 +1,19 @@
-# N210 Джеміні + Термінал / N210 Gemini + Terminal (v1.7.0)
+# N210 Джеміні + Термінал / N210 Gemini + Terminal (v1.8.0)
 
 > Збережені точки відновлення: **РУТА** (`v1.5.2`, гілка та тег [`ruta`](https://github.com/joncarterisaman-source/n210-gemini/tree/ruta)) і **ПІДЖІОТО** (`v1.3.1`, гілка та тег [`pidzhioto`](https://github.com/joncarterisaman-source/n210-gemini/tree/pidzhioto)).
 
-**Повноцінна одно-віконна програма (`N210 Джеміні + Термінал / N210 Gemini + Terminal`)** для нетбука **Samsung N210** (Intel Atom N450, 2 GB RAM, 5400 RPM HDD, екран 1024×600, **antiX-26.1 / Debian 13 Trixie**, **IceWM 4.1.0**): верхня темна дворядкова панель керування з великим жирним шрифтом (`13px`), проміжками (`6px`) та **центральним блоком `[Джеміні / AI] [F12 ⇄] [Термінал / Term]`**, **власний вбудований браузер WebKit2GTK** для швидкого **Джеміні / Gemini** зліва (вхід поштою Google без `API_KEY`), **власна іконка** (автоматично на робочому столі й у меню Пуск) та **вбудований VTE-термінал `bash`** справа.
+**Повноцінна одно-віконна програма (`N210 Джеміні + Термінал / N210 Gemini + Terminal`)** для нетбука **Samsung N210** (Intel Atom N450, 2 GB RAM, 5400 RPM HDD, екран 1024×600, **antiX-26.1 / Debian 13 Trixie**, **IceWM 4.1.0**): верхня темна дворядкова панель керування з великим жирним шрифтом (`13px`), проміжками (`6px`) та **центральним блоком `[Джеміні / AI] [F12 ⇄] [Термінал / Term]`**, **власний вбудований браузер WebKit2GTK** для максимально швидкого запуску **Джеміні / Gemini** зліва (вхід поштою Google без `API_KEY`), **власна іконка** (автоматично на робочому столі й у меню Пуск) та **вбудований VTE-термінал `bash`** справа.
 
 ---
 
-## Основні можливості v1.7.0 / Core Features
+## Основні можливості v1.8.0 / Core Features
 
-- **Максимальне прискорення Джеміні на Atom N450**: нативний фільтр `n210_fast_v2` (`WebKitUserContentFilterStore`) відсікає рекламу, GTM/Analytics, `ccm/collect`, `play.google.com/log`, `ogads-pa`, `csp.withgoogle.com`, `generate_204` і важкі шрифти Google Sans / Roboto (~1 МБ TTF, лишаючи лише іконки), зменшуючи запити з ~378 до ~30–50 (~8x); `WebKit` + `prefetch_dns` + `webkit_web_view_load_uri` стартують **до побудови GTK і VTE**, вимкнено `spellcheck` і `2d_canvas_acceleration`, діє дисковий кеш `WEB_BROWSER` і ліміт `384 МБ` RAM.
+- **Максимально пришвидшений старт Джеміні на Atom N450**:
+  - у лаунчері `n210-gemini-launch` прибрано повільне сканування кешу шрифтів `fc-list : family` (замінено на миттєві `stat`-перевірки) та вимкнено AT-SPI/accessibility (`NO_AT_BRIDGE=1`, `GTK_A11Y=none`, `G_ENABLE_DIAGNOSTIC=0`);
+  - спавн `bash` у VTE відкладено до `WEBKIT_LOAD_COMMITTED` (або до перемикання на Термінал, з резервним таймером 900 мс), щоб на старті 100% одноядерного CPU й HDD належали Джеміні;
+  - у WebKitGTK програмно вимкнено 14 важких рушійних фіч (`GStreamer`, `ProcessSwapOnCrossSiteNavigation`, `PreferPageRenderingUpdatesNear60FPS`, `CSSTextWrapPretty`, `ServiceWorkers`, `ShouldDeferAsynchronousScriptsUntilAfterDocumentLoadOrFirstPaint`, `ViewTransitions`, `MediaDataLoadsAutomatically`, `WebCodecs*`, `SpeculationRulesPrefetch`, `SpeechSynthesisAPI`);
+  - нативний фільтр `n210_fast_v3` (19 правил у `WebKitUserContentFilterStore`) відсікає рекламу, GTM/Analytics, `ccm/collect`, `play.google.com/log`, `ogads-pa`, `csp.withgoogle.com`, `generate_204`, важкі шрифти Google Sans / Roboto TTF, а також `www.gstatic.com/og/` (~101 КБ скриптів/CSS OneGoogle, зберігаючи кнопку входу) та `www.gstatic.com/gemini/spark/` (`glow_mask.svg`);
+  - `WebKit` + `prefetch_dns` (7 хостів) + `webkit_web_view_load_uri` стартують **до побудови GTK і VTE**, діє дисковий кеш `WEB_BROWSER` і ліміт `384 МБ` RAM, а після `WEBKIT_LOAD_FINISHED` фокус автоматично стає у поле вводу Джеміні.
 - **Автоматична іконка на робочому столі й у меню Пуск**: векторна (`n210-gemini.svg`) та PNG-іконка (`n210-gemini.png`) автоматично додаються у меню програм IceWM і в `~/Desktop/n210-gemini.desktop`.
 - **Кнопки `Джеміні / AI · F12 ⇄ · Термінал / Term` по центру + великий шрифт (`13px bold`) із проміжками (`6px`)**: 1-й ряд — `F3 Терм→ШІ / Grab` + статус зліва, **`Джеміні / AI · F12 ⇄ · Термінал / Term` по центру**, `F1 Дов / ? · ← · Онов / Reload · Закр / X` справа; 2-й ряд — `Макет (F11) / Split:` та 6 макетів (`50/50 · 62/38 · 75/25 · 35/65 · ШІ / AI · Т / Term`). Повноцінні **`Ctrl+C` / `Ctrl+V`** працюють у будь-якій розкладці.
 - **6 варіантів макета / 6 Layout Presets** (кліком по кнопках або клавішею `F11`, чи `--layout` / `-l` з терміналу):

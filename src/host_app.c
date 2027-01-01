@@ -52,6 +52,8 @@ typedef struct {
 
     GtkWidget *status_lbl;
     guint status_timer_id;
+    guint vte_defer_timer_id;
+    bool vte_spawned;
 
     split_layout_t layout;
     split_layout_t last_split;
@@ -173,7 +175,9 @@ static const char *g_fast_filter_json =
     "{\"trigger\":{\"url-filter\":\"^https?://gemini\\\\.google\\\\.com/generate_204\"},\"action\":{\"type\":\"block\"}},"
     "{\"trigger\":{\"url-filter\":\"^https?://fonts\\\\.googleapis\\\\.com/css2\\\\?family=Google\\\\+Sans\"},\"action\":{\"type\":\"block\"}},"
     "{\"trigger\":{\"url-filter\":\"^https?://fonts\\\\.gstatic\\\\.com/s/googlesans\"},\"action\":{\"type\":\"block\"}},"
-    "{\"trigger\":{\"url-filter\":\"^https?://fonts\\\\.gstatic\\\\.com/s/roboto\"},\"action\":{\"type\":\"block\"}}"
+    "{\"trigger\":{\"url-filter\":\"^https?://fonts\\\\.gstatic\\\\.com/s/roboto\"},\"action\":{\"type\":\"block\"}},"
+    "{\"trigger\":{\"url-filter\":\"^https?://www\\\\.gstatic\\\\.com/og/\"},\"action\":{\"type\":\"block\"}},"
+    "{\"trigger\":{\"url-filter\":\"^https?://www\\\\.gstatic\\\\.com/gemini/spark/\"},\"action\":{\"type\":\"block\"}}"
     "]";
 
 static void on_filter_saved(GObject *src, GAsyncResult *res, gpointer data) {
@@ -209,8 +213,43 @@ static void on_filter_loaded(GObject *src, GAsyncResult *res, gpointer data) {
     }
     g_clear_error(&err);
     GBytes *bytes = g_bytes_new_static(g_fast_filter_json, strlen(g_fast_filter_json));
-    webkit_user_content_filter_store_save(ctx->store, "n210_fast_v2", bytes, NULL, on_filter_saved, ctx);
+    webkit_user_content_filter_store_save(ctx->store, "n210_fast_v3", bytes, NULL, on_filter_saved, ctx);
     g_bytes_unref(bytes);
+}
+
+static void disable_heavy_webkit_features(WebKitSettings *wset) {
+    static const char *const k_disable[] = {
+        "GStreamer",
+        "ProcessSwapOnCrossSiteNavigation",
+        "PreferPageRenderingUpdatesNear60FPS",
+        "CSSTextWrapPretty",
+        "ViewTransitions",
+        "MediaDataLoadsAutomatically",
+        "WebCodecsAV1",
+        "WebCodecsAudio",
+        "WebCodecsHEVC",
+        "WebCodecsVideo",
+        "ServiceWorkers",
+        "ShouldDeferAsynchronousScriptsUntilAfterDocumentLoadOrFirstPaint",
+        "SpeculationRulesPrefetch",
+        "SpeechSynthesisAPI",
+        NULL
+    };
+    WebKitFeatureList *fl = webkit_settings_get_all_features();
+    if (!fl) return;
+    gsize n = webkit_feature_list_get_length(fl);
+    for (gsize i = 0; i < n; i++) {
+        WebKitFeature *f = webkit_feature_list_get(fl, i);
+        const char *id = webkit_feature_get_identifier(f);
+        if (!id) continue;
+        for (int j = 0; k_disable[j]; j++) {
+            if (strcmp(id, k_disable[j]) == 0) {
+                webkit_settings_set_feature_enabled(wset, f, FALSE);
+                break;
+            }
+        }
+    }
+    webkit_feature_list_unref(fl);
 }
 
 static void mkdir_p(const char *path) {
@@ -326,6 +365,8 @@ static void flash_status(app_state_t *st, const char *markup) {
     st->status_timer_id = g_timeout_add(2400, on_status_timeout, st);
 }
 
+static void ensure_vte_spawned(app_state_t *st);
+
 static void focus_active_pane(app_state_t *st) {
     if (st->focus_left) {
         gtk_widget_grab_focus(GTK_WIDGET(st->webview));
@@ -338,6 +379,7 @@ static void focus_active_pane(app_state_t *st) {
             "}})();";
         webkit_web_view_evaluate_javascript(st->webview, js_focus, -1, NULL, NULL, NULL, NULL, NULL);
     } else {
+        ensure_vte_spawned(st);
         gtk_widget_grab_focus(GTK_WIDGET(st->vte));
     }
     update_header_styles(st);
@@ -691,12 +733,18 @@ static gboolean on_vte_button_press(GtkWidget *w, GdkEventButton *ev, gpointer d
 
 static void on_webview_load_changed(WebKitWebView *wv, WebKitLoadEvent ev, gpointer data) {
     app_state_t *st = (app_state_t *)data;
+    if (ev == WEBKIT_LOAD_COMMITTED) {
+        ensure_vte_spawned(st);
+    }
     if (st->status_lbl && !st->status_timer_id) {
         if (ev == WEBKIT_LOAD_STARTED || ev == WEBKIT_LOAD_COMMITTED) {
             gtk_label_set_markup(GTK_LABEL(st->status_lbl), "<span foreground='#f2cc60'>⏳ Завант...</span>");
         } else if (ev == WEBKIT_LOAD_FINISHED) {
             gtk_label_set_markup(GTK_LABEL(st->status_lbl), "<span foreground='#00e5b0'>●</span>");
         }
+    }
+    if (ev == WEBKIT_LOAD_FINISHED && st->focus_left) {
+        focus_active_pane(st);
     }
     (void)wv;
     update_header_styles(st);
@@ -757,6 +805,34 @@ static void on_vte_spawn_cb(VteTerminal *vte, GPid pid, GError *err, gpointer da
         fprintf(stderr, "Помилка запуску оболонки / Shell spawn error: %s\n",
                 err ? err->message : "unknown");
     }
+}
+
+static void ensure_vte_spawned(app_state_t *st) {
+    if (!st || st->vte_spawned || !st->vte) return;
+    st->vte_spawned = true;
+    if (st->vte_defer_timer_id) {
+        g_source_remove(st->vte_defer_timer_id);
+        st->vte_defer_timer_id = 0;
+    }
+    const char *vte_argv[] = { st->user_shell, "-i", NULL };
+    vte_terminal_spawn_async(
+        st->vte,
+        VTE_PTY_DEFAULT,
+        NULL,
+        (char **)vte_argv,
+        NULL,
+        G_SPAWN_DEFAULT,
+        NULL, NULL, NULL,
+        -1, NULL,
+        on_vte_spawn_cb, st
+    );
+}
+
+static gboolean on_deferred_vte_timeout(gpointer data) {
+    app_state_t *st = (app_state_t *)data;
+    st->vte_defer_timer_id = 0;
+    ensure_vte_spawned(st);
+    return G_SOURCE_REMOVE;
 }
 
 static bool match_key_c(const GdkEventKey *ev) {
@@ -964,6 +1040,9 @@ int main(int argc, char **argv) {
     setenv("WEBKIT_DISABLE_COMPOSITING_MODE", "1", 0);
     setenv("WEBKIT_DISABLE_DMABUF_RENDERER", "1", 0);
     setenv("MALLOC_ARENA_MAX", "2", 0);
+    setenv("NO_AT_BRIDGE", "1", 0);
+    setenv("GTK_A11Y", "none", 0);
+    setenv("G_ENABLE_DIAGNOSTIC", "0", 0);
 
     gtk_init(&argc, &argv);
 
@@ -1041,7 +1120,7 @@ int main(int argc, char **argv) {
     filter_ctx_t *fctx = g_new0(filter_ctx_t, 1);
     fctx->store = fstore;
     fctx->ucm = g_object_ref(ucm);
-    webkit_user_content_filter_store_load(fstore, "n210_fast_v2", NULL, on_filter_loaded, fctx);
+    webkit_user_content_filter_store_load(fstore, "n210_fast_v3", NULL, on_filter_loaded, fctx);
 
     WebKitSettings *wset = webkit_settings_new();
     webkit_settings_set_hardware_acceleration_policy(wset, WEBKIT_HARDWARE_ACCELERATION_POLICY_NEVER);
@@ -1068,6 +1147,7 @@ int main(int argc, char **argv) {
     webkit_settings_set_user_agent(
         wset, "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
     );
+    disable_heavy_webkit_features(wset);
 
     st.webview = WEBKIT_WEB_VIEW(g_object_new(
         WEBKIT_TYPE_WEB_VIEW,
@@ -1279,23 +1359,21 @@ int main(int argc, char **argv) {
     gtk_widget_show_all(st.win);
     apply_layout(&st);
 
-    /* Spawn interactive shell inside built-in VTE */
-    const char *vte_argv[] = { st.user_shell, "-i", NULL };
-    vte_terminal_spawn_async(
-        st.vte,
-        VTE_PTY_DEFAULT,
-        NULL,
-        (char **)vte_argv,
-        NULL,
-        G_SPAWN_DEFAULT,
-        NULL, NULL, NULL,
-        -1, NULL,
-        on_vte_spawn_cb, &st
-    );
+    /* Let WebKit use 100% of single-core Atom N450 + HDD until page commits (max 900 ms) */
+    if (st.layout == LAYOUT_FULL_TERM) {
+        ensure_vte_spawned(&st);
+    } else {
+        st.vte_defer_timer_id = g_timeout_add(900, on_deferred_vte_timeout, &st);
+    }
 
     focus_active_pane(&st);
 
     gtk_main();
+
+    if (st.vte_defer_timer_id) {
+        g_source_remove(st.vte_defer_timer_id);
+        st.vte_defer_timer_id = 0;
+    }
 
     g_object_unref(wset);
     g_object_unref(ucm);
