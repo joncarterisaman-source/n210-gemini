@@ -6,14 +6,14 @@
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#f4f6f9" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)">
-  <meta name="description" content="n210-gemini v1.3.0 — єдине спільне вікно 50/50 (ліворуч Gemini поштою Google, праворуч bash-термінал) для Samsung N210 (Atom N450, antiX-26.1 / IceWM) без API-ключа.">
+  <meta name="description" content="n210-gemini v1.3.1 — єдине спільне вікно 50/50 або 62/38 (ліворуч Gemini поштою Google, праворуч вбудований bash-термінал) для Samsung N210 (Atom N450, antiX-26.1 / IceWM) без API-ключа.">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="n210-gemini v1.3.0 — Єдине вікно Gemini + Термінал 50/50">
+  <meta property="og:title" content="n210-gemini v1.3.1 — Єдине вікно Gemini + Термінал">
   <meta property="og:description" content="Одне спільне вікно для Samsung N210 (1024×600, Atom N450): зліва вхід через Google-пошту, справа вбудований bash, без API-ключа.">
   <meta property="og:url" content="https://n210-split.cloud.run/">
   <meta name="twitter:card" content="summary">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1117'/%3E%3Crect x='3' y='5' width='12' height='22' rx='2' fill='%2300e5b0'/%3E%3Crect x='17' y='5' width='12' height='22' rx='2' fill='%231f2733' stroke='%235cc8ff' stroke-width='1.5'/%3E%3C/svg%3E">
-  <title>n210-gemini v1.3.0 — Єдине вікно Gemini + Термінал 50/50 для Samsung N210</title>
+  <title>n210-gemini v1.3.1 — Єдине вікно Gemini + Термінал для Samsung N210</title>
   <style>
     :root {
       --bg-light: #f4f6f9;
@@ -621,35 +621,35 @@
   <main class="container">
     <section class="hero">
       <div class="hero-inner">
-        <span class="chip">v1.3.0 · Samsung N210 · Intel Atom N450 · antiX-26.1 / IceWM · 1024×600</span>
+        <span class="chip">v1.3.1 · Samsung N210 · Intel Atom N450 · antiX-26.1 / IceWM · 1024×600</span>
         <h1 id="hero-title">Єдине вікно: Gemini + Термінал 50/50</h1>
         <p class="hero-lead">
-          <strong>Одне спільне вікно — без API-ключа!</strong> На Samsung N210 (Intel Atom N450) запускається єдине
-          вікно <strong>N210 Gemini</strong>: ліворуч вбудований Google Gemini (<code>gemini.google.com</code>, вхід лише
-          вашою поштою й паролем Google), праворуч — живий <code>bash</code> (<kbd>F12</kbd> або клік перемикає панелі).
+          <strong>Одне цілісне вікно — без API-ключа!</strong> На Samsung N210 (Intel Atom N450) запускається єдине
+          вікно <strong>N210 Gemini</strong> із верхньою панеллю керування: ліворуч Google Gemini (<code>gemini.google.com</code>, вхід лише
+          вашою поштою й паролем Google), праворуч — вбудований <code>bash</code> (<kbd>F12</kbd> або кнопка в панелі перемикає області та режим <code>50/50 ↔ 62/38</code>).
         </p>
 
         <div class="download-center">
           <a
             class="btn-download"
-            href="./downloads/n210-gemini-1.3.0.tar.gz"
-            download="n210-gemini-1.3.0.tar.gz"
+            href="./downloads/n210-gemini-1.3.1.tar.gz"
+            download="n210-gemini-1.3.1.tar.gz"
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
               <polyline points="7 10 12 15 17 10"/>
               <line x1="12" y1="15" x2="12" y2="3"/>
             </svg>
-            Завантажити (tar.gz · 85 КБ)
+            Завантажити (tar.gz · 89 КБ)
           </a>
 
           <div class="secondary-links">
             <a
               class="btn-secondary"
-              href="./downloads/n210-gemini_1.3.0_amd64.deb"
-              download="n210-gemini_1.3.0_amd64.deb"
+              href="./downloads/n210-gemini_1.3.1_amd64.deb"
+              download="n210-gemini_1.3.1_amd64.deb"
             >
-              Пакет .deb (47 КБ · 64-bit amd64)
+              Пакет .deb (50 КБ · 64-bit amd64)
             </a>
             <a
               class="btn-secondary"
@@ -661,7 +661,7 @@
         </div>
 
         <div class="install-box">
-          <code id="install-cmd">curl -sLO https://n210-split.cloud.run/downloads/n210-gemini-1.3.0.tar.gz &amp;&amp; tar -xzf n210-gemini-1.3.0.tar.gz &amp;&amp; cd n210-gemini-1.3.0 &amp;&amp; ./install.sh</code>
+          <code id="install-cmd">curl -sLO https://n210-split.cloud.run/downloads/n210-gemini-1.3.1.tar.gz &amp;&amp; tar -xzf n210-gemini-1.3.1.tar.gz &amp;&amp; cd n210-gemini-1.3.1 &amp;&amp; ./install.sh</code>
           <button type="button" class="copy-btn" id="copy-btn">Копіювати</button>
           <span class="visually-hidden" id="copy-status" role="status" aria-live="polite"></span>
         </div>
@@ -670,12 +670,12 @@
           <summary>Контрольні суми SHA-256 (перевірка завантажених файлів)</summary>
           <div class="checksums-body">
             <p>
-              <code>n210-gemini-1.3.0.tar.gz</code>:<br>
-              <code>0ff8ac4a903032667af279acc0378b803b4c38d0220b2e8e8bf4d570cf610ebd</code>
+              <code>n210-gemini-1.3.1.tar.gz</code>:<br>
+              <code>a6e31292545cfe48b60d1150f945377b4f6f39903fc34e64f7fcd89f3990d73a</code>
             </p>
             <p>
-              <code>n210-gemini_1.3.0_amd64.deb</code>:<br>
-              <code>9e49bdffbf23de995b2d70eb6cfa2dcb10bb68e454e2b63692351a57d4a34243</code>
+              <code>n210-gemini_1.3.1_amd64.deb</code>:<br>
+              <code>ebc037903f5d707987a4d72bbaaf454c905786197321a05a22e9717aafd5e373</code>
             </p>
             <p>
               <a href="./downloads/SHA256SUMS">Завантажити SHA256SUMS</a> ·
@@ -694,14 +694,14 @@
           <ul>
             <li>
               <strong>Варіант A (<code>.tar.gz</code>, 32-bit і 64-bit)</strong> — збереться під Atom N450 через <code>gcc</code> і налаштує єдине вікно:<br>
-              <code>tar -xzf n210-gemini-1.3.0.tar.gz &amp;&amp; cd n210-gemini-1.3.0 &amp;&amp; ./install.sh</code>
+              <code>tar -xzf n210-gemini-1.3.1.tar.gz &amp;&amp; cd n210-gemini-1.3.1 &amp;&amp; ./install.sh</code>
             </li>
             <li>
               <strong>Варіант B (<code>.deb</code>, лише 64-bit <code>amd64</code>)</strong>:<br>
-              <code>sudo apt update &amp;&amp; sudo apt install -y ./n210-gemini_1.3.0_amd64.deb</code>
+              <code>sudo apt update &amp;&amp; sudo apt install -y ./n210-gemini_1.3.1_amd64.deb</code>
             </li>
             <li>
-              <strong>Єдине спільне вікно (v1.3.0)</strong>: легкий C11-контейнер <code>n210-gemini-host</code> (26 КБ) об'єднує браузер Gemini зліва й термінал <code>xterm -into</code> справа в одне вікно <code>N210 Gemini</code> на панелі IceWM.
+              <strong>Одне цілісне вікно (v1.3.1)</strong>: легкий C11-контейнер <code>n210-gemini-host</code> (34 КБ) має верхню панель <code>Gemini (Left) | Terminal (Right) | 50 / 50</code>, вбудований браузер зліва (темна тема, без банера «Відкрити попередні вкладки?») і термінал <code>xterm -into</code> справа в одному вікні IceWM.
             </li>
             <li>
               <strong>Вхід поштою Google</strong>: при першому запуску в лівій частині введіть Google-пошту й пароль один раз (сесія зберігається). <code>API_KEY</code> не потрібен.
@@ -723,7 +723,7 @@
             Найпростіше — запустіть команду <code>curl</code> вище прямо в терміналі нетбука: вона сама завантажить архів, розпакує його та оновить програму без <code>git</code>.
           </p>
           <p>
-            Або перекиньте скачаний файл із телефону на нетбук (USB-кабель, флешка чи Telegram «Вибране») і запустіть <code>./install.sh</code> (або <code>sudo apt install -y ./n210-gemini_1.3.0_amd64.deb</code>).
+            Або перекиньте скачаний файл із телефону на нетбук (USB-кабель, флешка чи Telegram «Вибране») і запустіть <code>./install.sh</code> (або <code>sudo apt install -y ./n210-gemini_1.3.1_amd64.deb</code>).
           </p>
           <p>
             У меню профілю Firefox приховані зайві вкладки й панель адрес, щоб на екрані <code>1024×600</code> лишався максимум місця під чат Gemini і термінал <code>bash</code> (<kbd>F12</kbd> перемикає панелі, <kbd>Ctrl+L</kbd> відкриває рядок URL).
@@ -873,7 +873,7 @@ NAME       TYPE SIZE USED PRIO
               <code>sudo apt remove -y n210-gemini</code>
             </li>
             <li>
-              <strong>Якщо встановлювали з архіву <code>.tar.gz</code></strong> (з теки <code>n210-gemini-1.3.0</code>):<br>
+              <strong>Якщо встановлювали з архіву <code>.tar.gz</code></strong> (з теки <code>n210-gemini-1.3.1</code>):<br>
               <code>sudo make uninstall</code><br>
               <small>(якщо ставили у домашню теку — <code>make PREFIX="$HOME/.local" uninstall</code>)</small>
             </li>
@@ -906,7 +906,7 @@ NAME       TYPE SIZE USED PRIO
 
     <footer>
       <p>
-        n210-gemini v1.3.0 для Samsung N210 (antiX-26.1 / Debian 13 Trixie / IceWM 4.1.0) ·
+        n210-gemini v1.3.1 для Samsung N210 (antiX-26.1 / Debian 13 Trixie / IceWM 4.1.0) ·
         <a href="https://github.com/joncarterisaman-source/n210-gemini">GitHub: joncarterisaman-source/n210-gemini</a> ·
         <a href="./downloads/">Завантаження</a>
       </p>
@@ -922,8 +922,8 @@ NAME       TYPE SIZE USED PRIO
 
       if (cmd && (window.location.protocol === "https:" ||
           (window.location.protocol === "http:" && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname)))) {
-        const pkgUrl = new URL("./downloads/n210-gemini-1.3.0.tar.gz", window.location.href).href;
-        cmd.textContent = "curl -sLO " + pkgUrl + " && tar -xzf n210-gemini-1.3.0.tar.gz && cd n210-gemini-1.3.0 && ./install.sh";
+        const pkgUrl = new URL("./downloads/n210-gemini-1.3.1.tar.gz", window.location.href).href;
+        cmd.textContent = "curl -sLO " + pkgUrl + " && tar -xzf n210-gemini-1.3.1.tar.gz && cd n210-gemini-1.3.1 && ./install.sh";
       }
 
       if (tableWrap) {

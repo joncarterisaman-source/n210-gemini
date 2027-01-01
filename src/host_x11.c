@@ -16,14 +16,37 @@
 #include <strings.h>
 #include <sys/types.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "config.h"
+
+#define HDR_H 28
+#define DIV_W 2
 
 static volatile sig_atomic_t g_got_sigchld = 0;
 static volatile sig_atomic_t g_got_sigterm = 0;
 static int g_sig_pipe[2] = { -1, -1 };
 static bool g_x11_err = false;
+
+typedef struct {
+    int x1, x2;
+} btn_rect_t;
+
+typedef struct {
+    unsigned long bg_dark;
+    unsigned long hdr_bg;
+    unsigned long border_col;
+    unsigned long text_main;
+    unsigned long text_muted;
+    unsigned long gem_bg;
+    unsigned long gem_fg;
+    unsigned long term_bg;
+    unsigned long term_fg;
+    unsigned long btn_bg;
+    unsigned long close_bg;
+    unsigned long close_fg;
+} ui_palette_t;
 
 static int x11_error_handler(Display *dpy, XErrorEvent *ev) {
     (void)dpy;
@@ -59,6 +82,14 @@ static bool setup_signals(void) {
     sigaction(SIGTERM, &sa, NULL);
     sigaction(SIGHUP, &sa, NULL);
     return true;
+}
+
+static unsigned long alloc_hex_color(Display *dpy, Colormap cmap, const char *hex, unsigned long fallback) {
+    XColor c;
+    if (XParseColor(dpy, cmap, hex, &c) && XAllocColor(dpy, cmap, &c)) {
+        return c.pixel;
+    }
+    return fallback;
 }
 
 static bool str_contains_ci(const char *hay, const char *needle) {
@@ -161,7 +192,6 @@ static Window find_new_browser_window(
     Atom net_client_list,
     Atom net_wm_pid
 ) {
-    /* 1. Check _NET_CLIENT_LIST first (cleanest when a WM like IceWM is running) */
     if (net_client_list != None) {
         Atom actual_type = None;
         int actual_format = 0;
@@ -181,7 +211,6 @@ static Window find_new_browser_window(
                     return w;
                 }
             }
-            /* Fallback: any brand-new client window if class/PID was altered by wrapper */
             for (unsigned long i = 0; i < nitems; i++) {
                 Window w = clients[i];
                 if (w == top_win || window_in_list(w, initial_wins, n_initial)) continue;
@@ -194,7 +223,6 @@ static Window find_new_browser_window(
         }
     }
 
-    /* 2. Check root children directly (works both with and without WM) */
     Window qroot = None, qparent = None, *children = NULL;
     unsigned int nchildren = 0;
     if (XQueryTree(dpy, root, &qroot, &qparent, &children, &nchildren) != 0 && children) {
@@ -208,7 +236,6 @@ static Window find_new_browser_window(
                 return w;
             }
         }
-        /* Check children one level deep (in case IceWM framed it before _NET_CLIENT_LIST updated) */
         for (unsigned int i = 0; i < nchildren; i++) {
             Window frame = children[i];
             if (frame == top_win) continue;
@@ -235,6 +262,20 @@ static Window find_new_browser_window(
     return None;
 }
 
+static void compute_pane_dims(int total_w, int total_h, bool wide_left, int *out_lw, int *out_rx, int *out_rw, int *out_ph) {
+    int ph = total_h > (HDR_H + 60) ? (total_h - HDR_H) : 60;
+    int lw = wide_left ? ((total_w * 62) / 100) : (total_w / 2 - (DIV_W / 2));
+    if (lw < 120) lw = 120;
+    if (lw > total_w - DIV_W - 120) lw = total_w - DIV_W - 120;
+    int rx = lw + DIV_W;
+    int rw = total_w - rx;
+    if (rw < 80) rw = 80;
+    *out_lw = lw;
+    *out_rx = rx;
+    *out_rw = rw;
+    *out_ph = ph;
+}
+
 static void resize_children(
     Display *dpy,
     Window left_win,
@@ -242,28 +283,160 @@ static void resize_children(
     Window web_win,
     Window term_win,
     int total_w,
-    int total_h
+    int total_h,
+    bool wide_left
 ) {
-    if (total_w < 100 || total_h < 100) return;
-    int left_w = total_w / 2 - 1;
-    if (left_w < 50) left_w = 50;
-    int right_x = left_w + 1;
-    int right_w = total_w - right_x;
-    if (right_w < 50) right_w = 50;
+    if (total_w < 240 || total_h < (HDR_H + 80)) return;
+    int lw = 0, rx = 0, rw = 0, ph = 0;
+    compute_pane_dims(total_w, total_h, wide_left, &lw, &rx, &rw, &ph);
 
-    XMoveResizeWindow(dpy, left_win, 0, 0, (unsigned int)left_w, (unsigned int)total_h);
-    XMoveResizeWindow(dpy, right_win, right_x, 0, (unsigned int)right_w, (unsigned int)total_h);
+    XMoveResizeWindow(dpy, left_win, 0, HDR_H, (unsigned int)lw, (unsigned int)ph);
+    XMoveResizeWindow(dpy, right_win, rx, HDR_H, (unsigned int)rw, (unsigned int)ph);
     if (web_win != None) {
-        XMoveResizeWindow(dpy, web_win, 0, 0, (unsigned int)left_w, (unsigned int)total_h);
+        XMoveResizeWindow(dpy, web_win, 0, 0, (unsigned int)lw, (unsigned int)ph);
     }
     if (term_win != None) {
-        XMoveResizeWindow(dpy, term_win, 0, 0, (unsigned int)right_w, (unsigned int)total_h);
+        XMoveResizeWindow(dpy, term_win, 0, 0, (unsigned int)rw, (unsigned int)ph);
     }
+}
+
+static void focus_pane_terminal(Display *dpy, Window term_win) {
+    if (term_win == None) return;
+    Window r = None, p = None, *ch = NULL;
+    unsigned int n = 0;
+    Window target = term_win;
+    if (XQueryTree(dpy, term_win, &r, &p, &ch, &n) != 0 && ch) {
+        for (unsigned int i = n; i > 0; i--) {
+            XWindowAttributes wa;
+            if (XGetWindowAttributes(dpy, ch[i - 1], &wa) &&
+                wa.map_state == IsViewable && wa.width > 16 && wa.height > 16) {
+                target = ch[i - 1];
+                break;
+            }
+        }
+        XFree(ch);
+    }
+    XSetInputFocus(dpy, target, RevertToParent, CurrentTime);
+}
+
+static Window find_direct_child(Display *dpy, Window parent) {
+    Window r = None, p = None, *ch = NULL;
+    unsigned int n = 0;
+    Window found = None;
+    if (XQueryTree(dpy, parent, &r, &p, &ch, &n) != 0 && ch) {
+        if (n > 0) found = ch[0];
+        XFree(ch);
+    }
+    return found;
+}
+
+static void draw_pill(
+    Display *dpy,
+    Window win,
+    GC gc,
+    int x,
+    int y,
+    int w,
+    int h,
+    unsigned long bg,
+    unsigned long border,
+    unsigned long fg,
+    const char *label
+) {
+    XSetForeground(dpy, gc, bg);
+    XFillRectangle(dpy, win, gc, x, y, (unsigned int)w, (unsigned int)h);
+    XSetForeground(dpy, gc, border);
+    XDrawRectangle(dpy, win, gc, x, y, (unsigned int)(w - 1), (unsigned int)(h - 1));
+    XSetForeground(dpy, gc, fg);
+    int len = (int)strlen(label);
+    int tx = x + (w - len * 6) / 2;
+    if (tx < x + 6) tx = x + 6;
+    XDrawString(dpy, win, gc, tx, y + 14, label, len);
+}
+
+static void draw_header(
+    Display *dpy,
+    Window top_win,
+    GC gc,
+    const ui_palette_t *pal,
+    int total_w,
+    bool focus_left,
+    bool wide_left,
+    btn_rect_t *r_gem,
+    btn_rect_t *r_term,
+    btn_rect_t *r_split,
+    btn_rect_t *r_close
+) {
+    XSetForeground(dpy, gc, pal->hdr_bg);
+    XFillRectangle(dpy, top_win, gc, 0, 0, (unsigned int)total_w, HDR_H - 1);
+    XSetForeground(dpy, gc, pal->border_col);
+    XDrawLine(dpy, top_win, gc, 0, HDR_H - 1, total_w, HDR_H - 1);
+
+    /* App title on the left */
+    XSetForeground(dpy, gc, pal->gem_fg);
+    XDrawString(dpy, top_win, gc, 10, 18, "N210 Gemini", 11);
+    XSetForeground(dpy, gc, pal->text_muted);
+    XDrawString(dpy, top_win, gc, 82, 18, "v" N210_VERSION, 1 + (int)strlen(N210_VERSION));
+
+    /* Centered/left-aligned unified pane tabs */
+    int gx = 132;
+    int gw = 104;
+    r_gem->x1 = gx;
+    r_gem->x2 = gx + gw;
+    draw_pill(dpy, top_win, gc, gx, 4, gw, 20,
+              focus_left ? pal->gem_bg : pal->btn_bg,
+              focus_left ? pal->gem_fg : pal->border_col,
+              focus_left ? pal->gem_fg : pal->text_muted,
+              "Gemini (Left)");
+
+    int tx = gx + gw + 8;
+    int tw = 112;
+    r_term->x1 = tx;
+    r_term->x2 = tx + tw;
+    draw_pill(dpy, top_win, gc, tx, 4, tw, 20,
+              !focus_left ? pal->term_bg : pal->btn_bg,
+              !focus_left ? pal->term_fg : pal->border_col,
+              !focus_left ? pal->term_fg : pal->text_muted,
+              "Terminal (Right)");
+
+    int sx = tx + tw + 12;
+    int sw = 74;
+    r_split->x1 = sx;
+    r_split->x2 = sx + sw;
+    draw_pill(dpy, top_win, gc, sx, 4, sw, 20,
+              pal->btn_bg, pal->border_col, pal->text_main,
+              wide_left ? "62 / 38" : "50 / 50");
+
+    /* Right side controls */
+    int cw = 36;
+    int cx = total_w - cw - 8;
+    if (cx < sx + sw + 8) cx = sx + sw + 8;
+    r_close->x1 = cx;
+    r_close->x2 = cx + cw;
+    draw_pill(dpy, top_win, gc, cx, 4, cw, 20,
+              pal->close_bg, pal->close_fg, pal->close_fg, "X");
+
+    if (cx - 108 > sx + sw + 12) {
+        XSetForeground(dpy, gc, pal->text_muted);
+        XDrawString(dpy, top_win, gc, cx - 98, 18, "F12: Switch", 11);
+    }
+}
+
+static void draw_loading_left(Display *dpy, Window left_win, GC gc, const ui_palette_t *pal, int lw, int ph) {
+    XSetForeground(dpy, gc, pal->bg_dark);
+    XFillRectangle(dpy, left_win, gc, 0, 0, (unsigned int)lw, (unsigned int)ph);
+    XSetForeground(dpy, gc, pal->text_muted);
+    const char *msg = "Loading Google Gemini...";
+    int len = (int)strlen(msg);
+    int tx = (lw - len * 6) / 2;
+    int ty = ph / 2;
+    if (tx < 12) tx = 12;
+    XDrawString(dpy, left_win, gc, tx, ty, msg, len);
 }
 
 static void print_help(const char *prog) {
     printf("Використання: %s [ОПЦІЇ] -- <команда-браузера> [аргументи...]\n"
-           "Створює єдине X11-вікно (ліворуч браузер Gemini, праворуч xterm bash).\n\n"
+           "Створює єдине X11-вікно (верхня панель + зліва браузер Gemini + справа xterm bash).\n\n"
            "Опції:\n"
            "  -w <px>       Ширина вікна (за замовч. ширина екрана)\n"
            "  -H <px>       Висота вікна (за замовч. робоча висота екрана)\n"
@@ -346,7 +519,6 @@ int main(int argc, char **argv) {
     Atom net_client_list = XInternAtom(dpy, "_NET_CLIENT_LIST", True);
     Atom net_wm_pid = XInternAtom(dpy, "_NET_WM_PID", True);
 
-    /* Snapshot initial top-level windows before launching browser */
     Window initial_wins[512];
     size_t n_initial = 0;
     {
@@ -376,15 +548,24 @@ int main(int argc, char **argv) {
         }
     }
 
-    unsigned long bg_dark = 0x0c0e12;
-    unsigned long divider_col = 0x2a3441;
     Colormap cmap = DefaultColormap(dpy, screen);
-    XColor c1, c2;
-    if (XParseColor(dpy, cmap, "#0c0e12", &c1) && XAllocColor(dpy, cmap, &c1)) bg_dark = c1.pixel;
-    if (XParseColor(dpy, cmap, "#2a3441", &c2) && XAllocColor(dpy, cmap, &c2)) divider_col = c2.pixel;
+    ui_palette_t pal = {
+        .bg_dark = alloc_hex_color(dpy, cmap, "#0c0e12", BlackPixel(dpy, screen)),
+        .hdr_bg = alloc_hex_color(dpy, cmap, "#161b22", BlackPixel(dpy, screen)),
+        .border_col = alloc_hex_color(dpy, cmap, "#30363d", WhitePixel(dpy, screen)),
+        .text_main = alloc_hex_color(dpy, cmap, "#e6edf3", WhitePixel(dpy, screen)),
+        .text_muted = alloc_hex_color(dpy, cmap, "#8b949e", WhitePixel(dpy, screen)),
+        .gem_bg = alloc_hex_color(dpy, cmap, "#0d2b26", BlackPixel(dpy, screen)),
+        .gem_fg = alloc_hex_color(dpy, cmap, "#00e5b0", WhitePixel(dpy, screen)),
+        .term_bg = alloc_hex_color(dpy, cmap, "#0d2336", BlackPixel(dpy, screen)),
+        .term_fg = alloc_hex_color(dpy, cmap, "#5cc8ff", WhitePixel(dpy, screen)),
+        .btn_bg = alloc_hex_color(dpy, cmap, "#21262d", BlackPixel(dpy, screen)),
+        .close_bg = alloc_hex_color(dpy, cmap, "#2d1619", BlackPixel(dpy, screen)),
+        .close_fg = alloc_hex_color(dpy, cmap, "#f85149", WhitePixel(dpy, screen)),
+    };
 
     Window top_win = XCreateSimpleWindow(
-        dpy, root, 0, 0, (unsigned int)req_w, (unsigned int)req_h, 0, divider_col, divider_col
+        dpy, root, 0, 0, (unsigned int)req_w, (unsigned int)req_h, 0, pal.border_col, pal.border_col
     );
 
     XClassHint ch = { .res_name = "N210Gemini", .res_class = "N210Gemini" };
@@ -413,23 +594,22 @@ int main(int argc, char **argv) {
     hints.height = req_h;
     XSetWMNormalHints(dpy, top_win, &hints);
 
-    XSelectInput(dpy, top_win, StructureNotifyMask | FocusChangeMask | KeyPressMask);
+    XSelectInput(dpy, top_win, ExposureMask | StructureNotifyMask | FocusChangeMask | KeyPressMask | ButtonPressMask);
 
-    int left_w = req_w / 2 - 1;
-    int right_x = left_w + 1;
-    int right_w = req_w - right_x;
+    bool wide_left = false;
+    int left_w = 0, right_x = 0, right_w = 0, pane_h = 0;
+    compute_pane_dims(req_w, req_h, wide_left, &left_w, &right_x, &right_w, &pane_h);
 
     Window left_win = XCreateSimpleWindow(
-        dpy, top_win, 0, 0, (unsigned int)left_w, (unsigned int)req_h, 0, bg_dark, bg_dark
+        dpy, top_win, 0, HDR_H, (unsigned int)left_w, (unsigned int)pane_h, 0, pal.bg_dark, pal.bg_dark
     );
     Window right_win = XCreateSimpleWindow(
-        dpy, top_win, right_x, 0, (unsigned int)right_w, (unsigned int)req_h, 0, bg_dark, bg_dark
+        dpy, top_win, right_x, HDR_H, (unsigned int)right_w, (unsigned int)pane_h, 0, pal.bg_dark, pal.bg_dark
     );
 
-    XSelectInput(dpy, left_win, SubstructureNotifyMask | SubstructureRedirectMask | ButtonPressMask);
+    XSelectInput(dpy, left_win, ExposureMask | SubstructureNotifyMask | SubstructureRedirectMask | ButtonPressMask);
     XSelectInput(dpy, right_win, SubstructureNotifyMask | ButtonPressMask);
 
-    /* Grab pointer clicks (replay) so clicking either half transfers X focus cleanly */
     XGrabButton(dpy, AnyButton, AnyModifier, left_win, True, ButtonPressMask,
                 GrabModeSync, GrabModeAsync, None, None);
     XGrabButton(dpy, AnyButton, AnyModifier, right_win, True, ButtonPressMask,
@@ -439,6 +619,9 @@ int main(int argc, char **argv) {
     if (f12_kc != 0) {
         XGrabKey(dpy, f12_kc, 0, top_win, True, GrabModeAsync, GrabModeAsync);
     }
+
+    GC gc = XCreateGC(dpy, top_win, 0, NULL);
+    GC left_gc = XCreateGC(dpy, left_win, 0, NULL);
 
     XMapWindow(dpy, left_win);
     XMapWindow(dpy, right_win);
@@ -471,6 +654,13 @@ int main(int argc, char **argv) {
             NULL
         };
         execvp("xterm", term_argv);
+        char *st_argv[] = {
+            "stterm",
+            "-w", wid_buf,
+            "-e", "sh", "-c", "stty -ixon 2>/dev/null || true; exec \"$1\" -i", "sh", (char *)user_shell,
+            NULL
+        };
+        execvp("stterm", st_argv);
         _exit(127);
     }
 
@@ -492,6 +682,8 @@ int main(int argc, char **argv) {
     int xfd = ConnectionNumber(dpy);
     bool running = true;
     int reparent_ticks = 0;
+    int settle_ticks = 0;
+    btn_rect_t r_gem = {0, 0}, r_term = {0, 0}, r_split = {0, 0}, r_close = {0, 0};
 
     while (running) {
         while (XPending(dpy) > 0) {
@@ -504,14 +696,29 @@ int main(int argc, char **argv) {
                 }
                 break;
 
+            case Expose:
+                if (ev.xexpose.window == top_win && ev.xexpose.count == 0) {
+                    draw_header(dpy, top_win, gc, &pal, cur_w, focus_left, wide_left,
+                                &r_gem, &r_term, &r_split, &r_close);
+                } else if (ev.xexpose.window == left_win && web_win == None && ev.xexpose.count == 0) {
+                    compute_pane_dims(cur_w, cur_h, wide_left, &left_w, &right_x, &right_w, &pane_h);
+                    draw_loading_left(dpy, left_win, left_gc, &pal, left_w, pane_h);
+                }
+                break;
+
             case MapNotify:
                 if (ev.xmap.window == top_win) {
                     XWindowAttributes wa;
                     if (XGetWindowAttributes(dpy, top_win, &wa) && wa.width > 100 && wa.height > 100) {
                         cur_w = wa.width;
                         cur_h = wa.height;
-                        resize_children(dpy, left_win, right_win, web_win, term_win, cur_w, cur_h);
+                        resize_children(dpy, left_win, right_win, web_win, term_win, cur_w, cur_h, wide_left);
+                        draw_header(dpy, top_win, gc, &pal, cur_w, focus_left, wide_left,
+                                    &r_gem, &r_term, &r_split, &r_close);
                     }
+                } else if (term_win != None && ev.xmap.window == term_win) {
+                    resize_children(dpy, left_win, right_win, web_win, term_win, cur_w, cur_h, wide_left);
+                    if (settle_ticks < 4) settle_ticks = 4;
                 }
                 break;
 
@@ -520,60 +727,106 @@ int main(int argc, char **argv) {
                     (ev.xconfigure.width != cur_w || ev.xconfigure.height != cur_h)) {
                     cur_w = ev.xconfigure.width;
                     cur_h = ev.xconfigure.height;
-                    resize_children(dpy, left_win, right_win, web_win, term_win, cur_w, cur_h);
+                    resize_children(dpy, left_win, right_win, web_win, term_win, cur_w, cur_h, wide_left);
+                    draw_header(dpy, top_win, gc, &pal, cur_w, focus_left, wide_left,
+                                &r_gem, &r_term, &r_split, &r_close);
+                } else if (term_win != None && ev.xconfigure.window == term_win) {
+                    compute_pane_dims(cur_w, cur_h, wide_left, &left_w, &right_x, &right_w, &pane_h);
+                    if (ev.xconfigure.x != 0 || ev.xconfigure.y != 0 ||
+                        ev.xconfigure.width != right_w || ev.xconfigure.height != pane_h) {
+                        XMoveResizeWindow(dpy, term_win, 0, 0, (unsigned int)right_w, (unsigned int)pane_h);
+                    }
                 }
                 break;
 
             case CreateNotify:
                 if (ev.xcreatewindow.parent == right_win && term_win == None) {
                     term_win = ev.xcreatewindow.window;
-                    int lw = cur_w / 2 - 1;
-                    int rw = cur_w - (lw + 1);
-                    XMoveResizeWindow(dpy, term_win, 0, 0, (unsigned int)rw, (unsigned int)cur_h);
+                    XSelectInput(dpy, term_win, StructureNotifyMask | FocusChangeMask);
+                    compute_pane_dims(cur_w, cur_h, wide_left, &left_w, &right_x, &right_w, &pane_h);
+                    XMoveResizeWindow(dpy, term_win, 0, 0, (unsigned int)right_w, (unsigned int)pane_h);
+                    if (settle_ticks < 6) settle_ticks = 6;
+                }
+                break;
+
+            case ReparentNotify:
+                if (ev.xreparent.parent == right_win && term_win == None) {
+                    term_win = ev.xreparent.window;
+                    XSelectInput(dpy, term_win, StructureNotifyMask | FocusChangeMask);
+                    compute_pane_dims(cur_w, cur_h, wide_left, &left_w, &right_x, &right_w, &pane_h);
+                    XMoveResizeWindow(dpy, term_win, 0, 0, (unsigned int)right_w, (unsigned int)pane_h);
+                    if (settle_ticks < 6) settle_ticks = 6;
                 }
                 break;
 
             case MapRequest:
                 if (ev.xmaprequest.parent == left_win) {
-                    int lw = cur_w / 2 - 1;
-                    XMoveResizeWindow(dpy, ev.xmaprequest.window, 0, 0, (unsigned int)lw, (unsigned int)cur_h);
+                    compute_pane_dims(cur_w, cur_h, wide_left, &left_w, &right_x, &right_w, &pane_h);
+                    XMoveResizeWindow(dpy, ev.xmaprequest.window, 0, 0, (unsigned int)left_w, (unsigned int)pane_h);
                     XMapWindow(dpy, ev.xmaprequest.window);
                 }
                 break;
 
             case ConfigureRequest:
                 if (ev.xconfigurerequest.parent == left_win) {
-                    int lw = cur_w / 2 - 1;
-                    XMoveResizeWindow(dpy, ev.xconfigurerequest.window, 0, 0, (unsigned int)lw, (unsigned int)cur_h);
+                    compute_pane_dims(cur_w, cur_h, wide_left, &left_w, &right_x, &right_w, &pane_h);
+                    XMoveResizeWindow(dpy, ev.xconfigurerequest.window, 0, 0, (unsigned int)left_w, (unsigned int)pane_h);
                 }
                 break;
 
             case ButtonPress:
-                if (ev.xbutton.window == left_win || ev.xbutton.subwindow == left_win) {
+                if (ev.xbutton.window == top_win && ev.xbutton.y < HDR_H) {
+                    int bx = ev.xbutton.x;
+                    if (bx >= r_gem.x1 && bx <= r_gem.x2) {
+                        focus_left = true;
+                        if (web_win != None) XSetInputFocus(dpy, web_win, RevertToParent, CurrentTime);
+                    } else if (bx >= r_term.x1 && bx <= r_term.x2) {
+                        focus_left = false;
+                        focus_pane_terminal(dpy, term_win);
+                    } else if (bx >= r_split.x1 && bx <= r_split.x2) {
+                        wide_left = !wide_left;
+                        resize_children(dpy, left_win, right_win, web_win, term_win, cur_w, cur_h, wide_left);
+                    } else if (bx >= r_close.x1 && bx <= r_close.x2) {
+                        running = false;
+                    }
+                    draw_header(dpy, top_win, gc, &pal, cur_w, focus_left, wide_left,
+                                &r_gem, &r_term, &r_split, &r_close);
+                } else if (ev.xbutton.window == left_win || ev.xbutton.subwindow == left_win) {
                     focus_left = true;
                     if (web_win != None) XSetInputFocus(dpy, web_win, RevertToParent, CurrentTime);
+                    draw_header(dpy, top_win, gc, &pal, cur_w, focus_left, wide_left,
+                                &r_gem, &r_term, &r_split, &r_close);
+                    XAllowEvents(dpy, ReplayPointer, ev.xbutton.time);
                 } else if (ev.xbutton.window == right_win || ev.xbutton.subwindow == right_win) {
                     focus_left = false;
-                    if (term_win != None) XSetInputFocus(dpy, term_win, RevertToParent, CurrentTime);
+                    focus_pane_terminal(dpy, term_win);
+                    draw_header(dpy, top_win, gc, &pal, cur_w, focus_left, wide_left,
+                                &r_gem, &r_term, &r_split, &r_close);
+                    XAllowEvents(dpy, ReplayPointer, ev.xbutton.time);
+                } else {
+                    XAllowEvents(dpy, ReplayPointer, ev.xbutton.time);
                 }
-                XAllowEvents(dpy, ReplayPointer, ev.xbutton.time);
                 break;
 
             case KeyPress:
                 if (f12_kc != 0 && ev.xkey.keycode == f12_kc) {
                     focus_left = !focus_left;
-                    Window target = focus_left ? web_win : term_win;
-                    if (target != None) {
-                        XSetInputFocus(dpy, target, RevertToParent, CurrentTime);
+                    if (focus_left) {
+                        if (web_win != None) XSetInputFocus(dpy, web_win, RevertToParent, CurrentTime);
+                    } else {
+                        focus_pane_terminal(dpy, term_win);
                     }
+                    draw_header(dpy, top_win, gc, &pal, cur_w, focus_left, wide_left,
+                                &r_gem, &r_term, &r_split, &r_close);
                 }
                 break;
 
             case FocusIn:
                 if (ev.xfocus.window == top_win && ev.xfocus.detail != NotifyInferior) {
-                    Window target = focus_left ? web_win : term_win;
-                    if (target != None) {
-                        XSetInputFocus(dpy, target, RevertToParent, CurrentTime);
+                    if (focus_left) {
+                        if (web_win != None) XSetInputFocus(dpy, web_win, RevertToParent, CurrentTime);
+                    } else {
+                        focus_pane_terminal(dpy, term_win);
                     }
                 }
                 break;
@@ -595,28 +848,48 @@ int main(int argc, char **argv) {
 
         if (!running) break;
 
-        if (web_win == None && reparent_ticks < 200) {
+        if (web_win == None && reparent_ticks < 400) {
             Window found = find_new_browser_window(
                 dpy, root, top_win, initial_wins, n_initial,
                 match_cls, web_pid, net_client_list, net_wm_pid
             );
             if (found != None) {
-                int lw = cur_w / 2 - 1;
+                compute_pane_dims(cur_w, cur_h, wide_left, &left_w, &right_x, &right_w, &pane_h);
                 g_x11_err = false;
                 XWithdrawWindow(dpy, found, screen);
                 XSync(dpy, False);
+                struct timespec settle_ts = { 0, 60000000L };
+                nanosleep(&settle_ts, NULL);
                 XReparentWindow(dpy, found, left_win, 0, 0);
-                XMoveResizeWindow(dpy, found, 0, 0, (unsigned int)lw, (unsigned int)cur_h);
+                XMoveResizeWindow(dpy, found, 0, 0, (unsigned int)left_w, (unsigned int)pane_h);
                 XSelectInput(dpy, found, StructureNotifyMask | FocusChangeMask);
                 XMapWindow(dpy, found);
                 XSync(dpy, False);
                 if (!g_x11_err) {
                     web_win = found;
+                    settle_ticks = 8;
                     if (focus_left) {
                         XSetInputFocus(dpy, web_win, RevertToParent, CurrentTime);
                     }
+                    draw_header(dpy, top_win, gc, &pal, cur_w, focus_left, wide_left,
+                                &r_gem, &r_term, &r_split, &r_close);
                 }
             }
+        }
+        if (term_win == None) {
+            Window tc = find_direct_child(dpy, right_win);
+            if (tc != None) {
+                term_win = tc;
+                XSelectInput(dpy, term_win, StructureNotifyMask | FocusChangeMask);
+                if (settle_ticks < 8) settle_ticks = 8;
+                if (!focus_left) {
+                    focus_pane_terminal(dpy, term_win);
+                }
+            }
+        }
+        if (settle_ticks > 0) {
+            resize_children(dpy, left_win, right_win, web_win, term_win, cur_w, cur_h, wide_left);
+            settle_ticks--;
         }
 
         XFlush(dpy);
@@ -627,10 +900,10 @@ int main(int argc, char **argv) {
         fds[1].fd = g_sig_pipe[0];
         fds[1].events = POLLIN;
 
-        int timeout_ms = (web_win == None && reparent_ticks < 200) ? 75 : -1;
+        int timeout_ms = ((web_win == None || term_win == None) && reparent_ticks < 400) || settle_ticks > 0 ? 75 : -1;
         int pr = poll(fds, 2, timeout_ms);
-        if (pr == 0 && web_win == None) {
-            reparent_ticks++;
+        if (pr == 0) {
+            if (web_win == None || term_win == None) reparent_ticks++;
         }
 
         if (pr > 0 && (fds[1].revents & POLLIN)) {
@@ -658,6 +931,8 @@ int main(int argc, char **argv) {
 
     if (term_pid > 0) kill(term_pid, SIGTERM);
     if (web_pid > 0) kill(-web_pid, SIGTERM);
+    XFreeGC(dpy, gc);
+    XFreeGC(dpy, left_gc);
     XCloseDisplay(dpy);
     close(g_sig_pipe[0]);
     close(g_sig_pipe[1]);

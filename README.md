@@ -1,16 +1,17 @@
-# N210 Gemini v1.3.0
+# N210 Gemini v1.3.1
 
-**Єдине спільне вікно 50/50** для нетбука **Samsung N210** (Intel Atom N450, 2 GB RAM, 5400 RPM HDD, екран 1024×600, **antiX-26.1 / Debian 13 Trixie**, **IceWM 4.1.0**): ліворуч — **Google Gemini** (вхід через пошту і пароль Google без API-ключа), праворуч — вбудований термінал `xterm` + `bash` (перемикання фокусу по кліку або `F12`).
+**Єдине спільне вікно 50/50 (або 62/38)** для нетбука **Samsung N210** (Intel Atom N450, 2 GB RAM, 5400 RPM HDD, екран 1024×600, **antiX-26.1 / Debian 13 Trixie**, **IceWM 4.1.0**): верхня темна панель керування, ліворуч — **Google Gemini** (вхід через пошту і пароль Google без API-ключа), праворуч — вбудований термінал `xterm` + `bash` усередині одного вікна (перемикання фокусу по кліку або `F12`).
 
-Single unified X11 window (`n210-gemini-host`, 26 KB C11) with Google Account sign-in (`gemini.google.com` on Atom N450 / CPUs without `pclmulqdq`, zero API key prompts) on the left + embedded `xterm -into` (`bash`) on the right.
+Single unified X11 window (`n210-gemini-host`, C11) with a `28px` dark unified header bar (`Gemini (Left)`, `Terminal (Right)`, `50 / 50` ↔ `62 / 38` toggle, `X` close), Google Account sign-in (`gemini.google.com` on Atom N450 / CPUs without `pclmulqdq`, zero API key prompts) on the left + embedded `xterm -into` (`bash`) on the right.
 
 ---
 
 ## Основний режим: Єдине вікно + вхід через Google-пошту (без `API_KEY`)
 
-У **v1.3.0** програма відкриває **одне спільне вікно (`N210 Gemini`)** замість двох окремих вікон і **ніколи не запитує `GEMINI_API_KEY`**:
-- **Ліва половина (`50%`)**: компактний браузер (`gemini.google.com/app`, де вводиться ваша пошта і пароль Google) вбудовується всередину єдиного вікна [`n210-gemini-host`](src/host_x11.c).
-- **Права половина (`50%`)**: живий термінал `xterm -into` + `bash` усередині того ж вікна (клік або `F12` миттєво перемикає фокус).
+У **v1.3.1** програма працює як **одне цілісне вікно (`N210 Gemini`)** з трьома узгодженими областями та **ніколи не запитує `GEMINI_API_KEY`**:
+- **Верхня панель (`28 px`)**: кнопки `[Gemini (Left)]`, `[Terminal (Right)]`, перемикач ширини `[50 / 50]` ↔ `[62 / 38]`, підказка `F12: Switch` і кнопка `[X]`.
+- **Ліва половина**: компактний браузер (`gemini.google.com/app`, темна тема, без панелі «Відкрити попередні вкладки?») вбудовується всередину єдиного вікна [`n210-gemini-host`](src/host_x11.c).
+- **Права половина**: живий термінал `xterm -into` + `bash` усередині того ж вікна (`.deb` жорстко підтягує `xterm`, а клік або `F12` миттєво перемикає фокус).
 - На новіших процесорах із `pclmulqdq` також доступний режим `--agy` (`agy login`), а при оновленні `install.sh` і `.deb` (`postinst`) автоматично чистять старі копії з `/usr/local/bin` і застарілі сесії `tmux`.
 
 ### Перший запуск

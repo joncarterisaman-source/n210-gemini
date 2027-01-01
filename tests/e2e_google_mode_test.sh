@@ -187,8 +187,12 @@ wait_for_two_panes() {
 
 wait_for_session_gone() {
     i=0
-    while [ "$i" -lt 60 ]; do
-        if ! tmux -L "$SOCK" has-session -t "$SESS" 2>/dev/null; then
+    while [ "$i" -lt 80 ]; do
+        pty_alive=0
+        if [ -n "${PTY_PID:-}" ] && kill -0 "$PTY_PID" 2>/dev/null; then
+            pty_alive=1
+        fi
+        if [ "$pty_alive" -eq 0 ] && ! tmux -L "$SOCK" has-session -t "$SESS" 2>/dev/null; then
             return 0
         fi
         sleep 0.1
@@ -245,7 +249,7 @@ env -u HOME "$GOOGLE_BIN" --help >/dev/null
 rm -f "$X11_TRAP_FILE"
 v_out=$(DISPLAY=":99" N210_FORCE_CPU_AGY=1 PATH="$WORK_DIR/mockbin:$WORK_DIR/mockx11:$BASE_PATH" "$LAUNCH_BIN" --version)
 case "$v_out" in
-    *"n210-gemini 1.3.0"* ) ;;
+    *"n210-gemini 1.3.1"* ) ;;
     *) echo "ERROR: Unexpected launch --version output: $v_out" >&2; exit 1 ;;
 esac
 case "$v_out" in
@@ -255,20 +259,20 @@ esac
 
 v_atom=$(DISPLAY=":99" N210_FORCE_NO_PCLMUL=1 PATH="$WORK_DIR/mockbin:$WORK_DIR/mockx11:$BASE_PATH" "$LAUNCH_BIN" --version)
 case "$v_atom" in
-    *"n210-gemini 1.3.0"*"Google Web"* ) ;;
+    *"n210-gemini 1.3.1"*"Google Web"* ) ;;
     *) echo "ERROR: Unexpected Atom N450 --version output: $v_atom" >&2; exit 1 ;;
 esac
 
 v_short=$(DISPLAY=":99" PATH="$WORK_DIR/mockx11:$BASE_PATH" env -u HOME "$LAUNCH_BIN" -v)
 case "$v_short" in
-    *"n210-gemini 1.3.0"*) ;;
+    *"n210-gemini 1.3.1"*) ;;
     *) echo "ERROR: Unexpected launch -v output: $v_short" >&2; exit 1 ;;
 esac
 [ ! -e "$X11_TRAP_FILE" ] || { echo "ERROR: X11 spawned during --version" >&2; exit 1; }
-[ "$("$GOOGLE_BIN" --version)" = "n210-gemini-google 1.3.0" ]
-[ "$("$C11_BIN" --version)" = "n210-gemini 1.3.0" ]
-[ "$("$C11_BIN" -V)" = "n210-gemini 1.3.0" ]
-[ "$("$REPO_DIR/n210-gemini-host" -v)" = "n210-gemini-host 1.3.0" ]
+[ "$("$GOOGLE_BIN" --version)" = "n210-gemini-google 1.3.1" ]
+[ "$("$C11_BIN" --version)" = "n210-gemini 1.3.1" ]
+[ "$("$C11_BIN" -V)" = "n210-gemini 1.3.1" ]
+[ "$("$REPO_DIR/n210-gemini-host" -v)" = "n210-gemini-host 1.3.1" ]
 
 # Bare n210-gemini without GEMINI_API_KEY and without --api must ALWAYS hand off to n210-gemini-launch,
 # EVEN when N210_TERM_PANE is inherited from the right terminal pane!
@@ -309,19 +313,28 @@ printf 'xterm %s\n' "\$*" >> "$WEB_LOG"
 EOF
 chmod 0755 "$WORK_DIR/mockweb/xprop" "$WORK_DIR/mockweb/n210-gemini-host" "$WORK_DIR/mockweb/firefox" "$WORK_DIR/mockweb/chromium" "$WORK_DIR/mockweb/xterm"
 
+# Seed stale Firefox sessionstore file to verify cleanup before launch
+mkdir -p "$XDG_CONFIG_HOME/n210-gemini/firefox-profile/sessionstore-backups"
+touch "$XDG_CONFIG_HOME/n210-gemini/firefox-profile/sessionstore.jsonlz4"
+touch "$XDG_CONFIG_HOME/n210-gemini/firefox-profile/sessionstore-backups/recovery.jsonlz4"
+
 N210_FORCE_NO_PCLMUL=1 N210_HOST_BIN="$WORK_DIR/mockweb/n210-gemini-host" N210_BROWSER="$WORK_DIR/mockweb/firefox" DISPLAY=":99" PATH="$WORK_DIR/mockweb:$WORK_DIR/mockbin:$BASE_PATH" "$LAUNCH_BIN"
-if ! grep -q "host -w 1024 -H 574 -m N210GeminiWeb .* -- $WORK_DIR/mockweb/firefox --no-remote --profile $XDG_CONFIG_HOME/n210-gemini/firefox-profile --class N210GeminiWeb --name N210GeminiWeb --width 512 --height 574 https://gemini.google.com/app" "$WEB_LOG"; then
+if ! grep -q "host -w 1024 -H 574 -m N210GeminiWeb .* -- $WORK_DIR/mockweb/firefox --no-remote --profile $XDG_CONFIG_HOME/n210-gemini/firefox-profile --class N210GeminiWeb --name N210GeminiWeb --width 512 --height 546 https://gemini.google.com/app" "$WEB_LOG"; then
     echo "ERROR: Expected unified n210-gemini-host Firefox launch on Atom N450:" >&2
     cat "$WEB_LOG" >&2
     exit 1
 fi
+[ ! -e "$XDG_CONFIG_HOME/n210-gemini/firefox-profile/sessionstore.jsonlz4" ]
+[ ! -e "$XDG_CONFIG_HOME/n210-gemini/firefox-profile/sessionstore-backups" ]
 [ -f "$XDG_CONFIG_HOME/n210-gemini/firefox-profile/user.js" ]
 [ -f "$XDG_CONFIG_HOME/n210-gemini/firefox-profile/chrome/userChrome.css" ]
 grep -q '"browser.link.open_newwindow", 1' "$XDG_CONFIG_HOME/n210-gemini/firefox-profile/user.js"
+grep -q '"browser.sessionstore.max_resumed_crashes", 0' "$XDG_CONFIG_HOME/n210-gemini/firefox-profile/user.js"
+grep -q '"ui.systemUsesDarkTheme", 1' "$XDG_CONFIG_HOME/n210-gemini/firefox-profile/user.js"
 
 : > "$WEB_LOG"
 N210_FORCE_NO_PCLMUL=1 N210_HOST_BIN="$WORK_DIR/mockweb/n210-gemini-host" N210_BROWSER="$WORK_DIR/mockweb/chromium" DISPLAY=":99" PATH="$WORK_DIR/mockweb:$WORK_DIR/mockbin:$BASE_PATH" "$LAUNCH_BIN" --login
-if ! grep -q "host -w 1024 -H 574 -m N210GeminiWeb .* -- $WORK_DIR/mockweb/chromium --app=https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fgemini.google.com%2Fapp --class=N210GeminiWeb --name=N210GeminiWeb --user-data-dir=$XDG_CONFIG_HOME/n210-gemini/chromium-profile --window-position=0,0 --window-size=512,574" "$WEB_LOG"; then
+if ! grep -q "host -w 1024 -H 574 -m N210GeminiWeb .* -- $WORK_DIR/mockweb/chromium --app=https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fgemini.google.com%2Fapp --class=N210GeminiWeb --name=N210GeminiWeb --user-data-dir=$XDG_CONFIG_HOME/n210-gemini/chromium-profile --window-position=0,0 --window-size=512,546" "$WEB_LOG"; then
     echo "ERROR: Expected unified n210-gemini-host Chromium --app login launch:" >&2
     cat "$WEB_LOG" >&2
     exit 1
@@ -331,7 +344,7 @@ N210_FORCE_NO_PCLMUL=1 "$LAUNCH_BIN" --logout >/dev/null
 [ ! -e "$XDG_CONFIG_HOME/n210-gemini/firefox-profile" ]
 [ ! -e "$XDG_CONFIG_HOME/n210-gemini/chromium-profile" ]
 
-# Live Xvfb + IceWM verification of n210-gemini-host single-window embedding (when Xvfb & icewm & xdotool exist)
+# Live Xvfb + IceWM verification of n210-gemini-host single-window embedding & split resize
 if command -v Xvfb >/dev/null 2>&1 && command -v icewm >/dev/null 2>&1 && command -v xdotool >/dev/null 2>&1 && command -v xterm >/dev/null 2>&1; then
     XDISP=":88"
     Xvfb "$XDISP" -screen 0 1024x600x24 >/dev/null 2>&1 &
@@ -344,19 +357,38 @@ if command -v Xvfb >/dev/null 2>&1 && command -v icewm >/dev/null 2>&1 && comman
         xterm -class N210GeminiWeb -name N210GeminiWeb -title "Mock Left Web" -e sh -c 'sleep 10' >/dev/null 2>&1 &
     HOST_PID=$!
     sleep 1.4
+    HOST_CNT=$(DISPLAY="$XDISP" xdotool search --onlyvisible --name '^N210 Gemini$' 2>/dev/null | wc -l || echo 0)
     HOST_WID=$(DISPLAY="$XDISP" xdotool search --onlyvisible --name '^N210 Gemini$' 2>/dev/null | head -n 1 || true)
     LEFT_WID=$(DISPLAY="$XDISP" xdotool search --onlyvisible --class '^N210GeminiWeb$' 2>/dev/null | head -n 1 || true)
     LEFT_W=""
+    LEFT_W_AFTER=""
+    NET_CLIENTS=""
     if [ -n "$LEFT_WID" ]; then
         LEFT_W=$(DISPLAY="$XDISP" xdotool getwindowgeometry --shell "$LEFT_WID" 2>/dev/null | awk -F= '/^WIDTH=/{print $2}')
     fi
+    if [ -x /usr/bin/xprop ]; then
+        NET_CLIENTS=$(DISPLAY="$XDISP" /usr/bin/xprop -root _NET_CLIENT_LIST 2>/dev/null | grep -o '0x[0-9a-fA-F]\+' | wc -l || echo 0)
+    fi
+    if [ -n "$HOST_WID" ]; then
+        # Click the 50/50 split toggle pill (approx x=410, y=14) to toggle 62/38 split
+        DISPLAY="$XDISP" xdotool mousemove --window "$HOST_WID" 410 14 click 1 2>/dev/null || true
+        sleep 0.4
+        if [ -n "$LEFT_WID" ]; then
+            LEFT_W_AFTER=$(DISPLAY="$XDISP" xdotool getwindowgeometry --shell "$LEFT_WID" 2>/dev/null | awk -F= '/^WIDTH=/{print $2}')
+        fi
+    fi
     kill "$HOST_PID" "$ICEWM_PID" "$XVFB_PID" >/dev/null 2>&1 || true
     wait "$HOST_PID" "$ICEWM_PID" "$XVFB_PID" >/dev/null 2>&1 || true
+    [ "$HOST_CNT" -eq 1 ] || { echo "ERROR: Expected exactly 1 'N210 Gemini' top-level window, got $HOST_CNT" >&2; exit 1; }
     [ -n "$HOST_WID" ] || { echo "ERROR: N210 Gemini unified host window not found in Xvfb" >&2; exit 1; }
     [ -n "$LEFT_WID" ] || { echo "ERROR: N210GeminiWeb child not found inside Xvfb" >&2; exit 1; }
     [ -n "$LEFT_W" ] && [ "$LEFT_W" -le 512 ] || { echo "ERROR: Expected left pane width <= 512 inside unified window, got $LEFT_W" >&2; exit 1; }
+    if [ -n "$NET_CLIENTS" ]; then
+        [ "$NET_CLIENTS" -eq 1 ] || { echo "ERROR: Expected exactly 1 top-level window in _NET_CLIENT_LIST, got $NET_CLIENTS" >&2; exit 1; }
+    fi
+    [ -n "$LEFT_W_AFTER" ] && [ "$LEFT_W_AFTER" -gt 580 ] || { echo "ERROR: Expected left pane width > 580 after 62/38 toggle, got $LEFT_W_AFTER" >&2; exit 1; }
 fi
-echo "[PASS] Case 1: Atom N450 single unified window (n210-gemini-host + Xvfb/IceWM) verified"
+echo "[PASS] Case 1: Atom N450 single unified window (n210-gemini-host + Xvfb/IceWM + 62/38 split) verified"
 
 export N210_FORCE_CPU_AGY=1
 
