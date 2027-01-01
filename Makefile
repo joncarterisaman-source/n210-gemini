@@ -3,20 +3,15 @@ PREFIX ?= /usr/local
 BINDIR ?= $(PREFIX)/bin
 DATADIR ?= $(PREFIX)/share/n210-gemini
 APPDIR ?= $(PREFIX)/share/applications
+ICONDIR_PNG ?= $(PREFIX)/share/icons/hicolor/64x64/apps
+ICONDIR_SVG ?= $(PREFIX)/share/icons/hicolor/scalable/apps
+PIXMAPDIR ?= $(PREFIX)/share/pixmaps
 
 PKG_RAW_CFLAGS := $(shell pkg-config --cflags ncursesw libcurl)
 PKG_CFLAGS := $(filter-out -D_XOPEN_SOURCE=%,$(PKG_RAW_CFLAGS))
 PKG_LIBS := $(shell pkg-config --libs ncursesw libcurl)
-X11_CFLAGS := $(shell pkg-config --cflags x11 2>/dev/null || true)
-X11_LIBS := $(shell pkg-config --libs x11 2>/dev/null || echo -lX11)
-HAVE_XFT := $(shell pkg-config --exists xft && echo 1 || echo 0)
-ifeq ($(HAVE_XFT),1)
-XFT_CFLAGS := -DHAVE_XFT $(shell pkg-config --cflags xft)
-XFT_LIBS := $(shell pkg-config --libs xft)
-else
-XFT_CFLAGS :=
-XFT_LIBS :=
-endif
+X11_CFLAGS := $(shell pkg-config --cflags gtk+-3.0 webkit2gtk-4.1 vte-2.91)
+X11_LIBS := $(shell pkg-config --libs gtk+-3.0 webkit2gtk-4.1 vte-2.91)
 
 ARCH_FLAGS :=
 ifeq ($(BONNELL),1)
@@ -34,7 +29,7 @@ CORE_SRCS := src/config.c src/json.c src/gemini_api.c src/chat_store.c src/bridg
 CORE_OBJS := $(CORE_SRCS:.c=.o)
 APP_SRCS := $(CORE_SRCS) src/ui.c src/main.c
 APP_OBJS := $(APP_SRCS:.c=.o)
-HOST_SRCS := src/host_x11.c
+HOST_SRCS := src/host_app.c
 HOST_OBJS := $(HOST_SRCS:.c=.o)
 TEST_SRCS := tests/unit_tests.c
 TEST_OBJS := $(TEST_SRCS:.c=.o)
@@ -47,10 +42,10 @@ $(TARGET): $(APP_OBJS)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
 
 $(HOST_TARGET): $(HOST_OBJS)
-	$(CC) -std=c11 -Os -flto -pipe -Wall -Wextra -Werror $(ARCH_FLAGS) $(X11_CFLAGS) $(XFT_CFLAGS) -Isrc -o $@ $^ -flto $(X11_LIBS) $(XFT_LIBS)
+	$(CC) -std=c11 -Os -flto -pipe -Wall -Wextra -Werror $(ARCH_FLAGS) $(X11_CFLAGS) -Isrc -o $@ $^ -flto $(X11_LIBS)
 
-src/host_x11.o: src/host_x11.c src/config.h
-	$(CC) -std=c11 -Os -flto -pipe -Wall -Wextra -Werror $(ARCH_FLAGS) $(X11_CFLAGS) $(XFT_CFLAGS) -Isrc -c -o $@ $<
+src/host_app.o: src/host_app.c src/config.h
+	$(CC) -std=c11 -Os -flto -pipe -Wall -Wextra -Werror $(ARCH_FLAGS) $(X11_CFLAGS) -Isrc -c -o $@ $<
 
 src/%.o: src/%.c
 	$(CC) $(CFLAGS) -c -o $@ $<
@@ -77,12 +72,19 @@ install: $(TARGET) $(HOST_TARGET)
 	install -d "$(DESTDIR)$(BINDIR)"
 	install -d "$(DESTDIR)$(DATADIR)"
 	install -d "$(DESTDIR)$(APPDIR)"
+	install -d "$(DESTDIR)$(ICONDIR_PNG)"
+	install -d "$(DESTDIR)$(ICONDIR_SVG)"
+	install -d "$(DESTDIR)$(PIXMAPDIR)"
 	install -m 0755 $(TARGET) "$(DESTDIR)$(BINDIR)/$(TARGET)"
 	install -m 0755 $(HOST_TARGET) "$(DESTDIR)$(BINDIR)/$(HOST_TARGET)"
 	install -m 0755 packaging/n210-gemini-google "$(DESTDIR)$(BINDIR)/n210-gemini-google"
 	install -m 0755 packaging/n210-gemini-launch "$(DESTDIR)$(BINDIR)/n210-gemini-launch"
 	install -m 0644 packaging/tmux.conf "$(DESTDIR)$(DATADIR)/tmux.conf"
 	install -m 0644 packaging/icewm-winoptions.snippet "$(DESTDIR)$(DATADIR)/icewm-winoptions.snippet"
+	install -m 0644 packaging/n210-gemini.png "$(DESTDIR)$(DATADIR)/n210-gemini.png"
+	install -m 0644 packaging/n210-gemini.png "$(DESTDIR)$(ICONDIR_PNG)/n210-gemini.png"
+	install -m 0644 packaging/n210-gemini.svg "$(DESTDIR)$(ICONDIR_SVG)/n210-gemini.svg"
+	install -m 0644 packaging/n210-gemini.png "$(DESTDIR)$(PIXMAPDIR)/n210-gemini.png"
 	N210_BIN="$(BINDIR)/n210-gemini-launch" awk ' \
 		BEGIN { \
 			b = ENVIRON["N210_BIN"]; \
@@ -102,6 +104,9 @@ uninstall:
 	rm -f "$(DESTDIR)$(BINDIR)/n210-gemini-google"
 	rm -f "$(DESTDIR)$(BINDIR)/n210-gemini-launch"
 	rm -f "$(DESTDIR)$(APPDIR)/n210-gemini.desktop"
+	rm -f "$(DESTDIR)$(ICONDIR_PNG)/n210-gemini.png"
+	rm -f "$(DESTDIR)$(ICONDIR_SVG)/n210-gemini.svg"
+	rm -f "$(DESTDIR)$(PIXMAPDIR)/n210-gemini.png"
 	rm -rf "$(DESTDIR)$(DATADIR)"
 
 clean:

@@ -7,7 +7,10 @@ for f in \
     /usr/local/bin/n210-gemini-host \
     /usr/local/bin/n210-gemini-google \
     /usr/local/bin/n210-gemini-launch \
-    /usr/local/share/applications/n210-gemini.desktop
+    /usr/local/share/applications/n210-gemini.desktop \
+    /usr/local/share/icons/hicolor/64x64/apps/n210-gemini.png \
+    /usr/local/share/icons/hicolor/scalable/apps/n210-gemini.svg \
+    /usr/local/share/pixmaps/n210-gemini.png
 do
     [ -e "$f" ] && rm -f "$f" || true
 done
@@ -20,20 +23,20 @@ for d in /home/*/.local/share/applications/n210-gemini.desktop /root/.local/shar
     fi
 done
 
-# Stop any stale tmux sessions from earlier versions so next launch uses v1.2.0
+# Stop any stale tmux sessions from earlier versions so next launch uses v1.5.0
 for sock in /tmp/tmux-*/n210-gemini; do
     if [ -S "$sock" ] && command -v tmux >/dev/null 2>&1; then
         tmux -S "$sock" kill-server >/dev/null 2>&1 || true
     fi
 done
 
-# Refresh IceWM winoptions for 50/50 layout if SUDO_USER is present
+# Refresh IceWM winoptions for unified single-window layout if SUDO_USER is present
 if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ] && [ -f /usr/share/n210-gemini/icewm-winoptions.snippet ]; then
     target_home=$(getent passwd "$SUDO_USER" 2>/dev/null | cut -d: -f6 || true)
     if [ -n "$target_home" ] && [ -d "$target_home" ]; then
         icewm_dir="$target_home/.icewm"
         winopts="$icewm_dir/winoptions"
-        if [ ! -f "$winopts" ] || ! grep -q "N210GeminiWeb\.N210GeminiWeb\.geometry" "$winopts" 2>/dev/null; then
+        if [ ! -f "$winopts" ] || ! grep -q "N210Gemini\.N210Gemini\.dTitleBar" "$winopts" 2>/dev/null; then
             mkdir -p "$icewm_dir"
             if [ -f "$winopts" ]; then
                 tmp_w=$(mktemp "${TMPDIR:-/tmp}/n210_winopts.XXXXXX" 2>/dev/null || true)
@@ -52,6 +55,9 @@ if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ] && [ -f /usr/share/n210
     fi
 fi
 
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -q /usr/share/icons/hicolor >/dev/null 2>&1 || true
+fi
 if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
 fi

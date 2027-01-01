@@ -1,26 +1,28 @@
-# N210 Джеміні + Термінал / N210 Gemini + Terminal (v1.4.0)
+# N210 Джеміні + Термінал / N210 Gemini + Terminal (v1.5.0)
 
 > Збережена точка відновлення **ПІДЖІОТО** (реліз `v1.3.1`) зафіксована у гілці та тегу [`pidzhioto`](https://github.com/joncarterisaman-source/n210-gemini/tree/pidzhioto).
 
-**Єдине легке вікно (`N210 Джеміні + Термінал / N210 Gemini + Terminal`)** для нетбука **Samsung N210** (Intel Atom N450, 2 GB RAM, 5400 RPM HDD, екран 1024×600, **antiX-26.1 / Debian 13 Trixie**, **IceWM 4.1.0**): верхня темна панель керування з українськими й дубльованими англійськими назвами, полегшений веб-чат **Джеміні / Gemini** зліва (вхід поштою Google без `API_KEY`) та вбудований термінал `xterm` + `bash` справа.
+**Повноцінна одно-віконна програма (`N210 Джеміні + Термінал / N210 Gemini + Terminal`)** для нетбука **Samsung N210** (Intel Atom N450, 2 GB RAM, 5400 RPM HDD, екран 1024×600, **antiX-26.1 / Debian 13 Trixie**, **IceWM 4.1.0**): верхня темна панель керування з українськими й дубльованими англійськими назвами, **власний вбудований браузер WebKit2GTK** для **Джеміні / Gemini** зліва (вхід поштою Google без `API_KEY`, жодного зовнішнього Firefox/Chrome!), **власна іконка** та **вбудований VTE-термінал `bash`** справа.
 
 ---
 
-## Основні можливості v1.4.0 / Core Features
+## Основні можливості v1.5.0 / Core Features
 
-- **Усі назви українською → англійською (`Xft` UTF-8)**: чіткий шрифт `DejaVu Sans` у верхній панелі (`N210 Джеміні / Gemini`, `Джеміні / Gemini`, `Термінал / Term`, `Макет / Layout`, `Онов / Reload`, `Закр / X`) та на екрані завантаження.
+- **Власний вбудований браузер (без зовнішнього Firefox/Chrome!)**: ліва панель — це легкий `WebKit2GTK 4.1` усередині єдиного GTK3-вікна (`n210-gemini-host`, ~35 КБ), без адресного рядка, вкладок і вистрибування сторонніх вікон поверх панелі.
+- **Власна іконка програми**: векторна (`n210-gemini.svg`) та PNG-іконка (`n210-gemini.png`) у вікні GTK3, заголовку IceWM, нижній панелі та меню програм.
+- **Усі назви українською → англійською**: чітка верхня панель (`N210 ШІ / AI`, `Джеміні / Gemini`, `Термінал / Term`, `Макет / Split`, `Онов / Reload`, `Закр / X`) і гарячі клавіші `F11` (макети), `F12` (фокус), `Ctrl+=/- /0` (масштаб веб-панелі), `Ctrl+Shift+C/V` (копіювання/вставка в терміналі).
 - **6 варіантів макета / 6 Layout Presets** (кліком по кнопках або клавішею `F11`, чи `--layout` / `-l` з терміналу):
   - `50/50` — Рівний поділ (`50%` ШІ | `50%` Термінал)
   - `62/38` — Більше ШІ / Wide AI (`62%` | `38%`)
   - `75/25` — Фокус ШІ / AI Focus (`75%` | `25%`)
   - `35/65` — Більше Термінал / Wide Term (`35%` | `65%`)
-  - `ШІ / AI` (`100/0`) — Лише Джеміні на весь екран (термінал спить у фоні)
-  - `Т / Term` (`0/100`) — Лише Термінал на весь екран (браузер спить у фоні)
-- **Полегшена веб-частина Джеміні**:
-  - У Firefox вимкнено `fission.autostart`, анімації, плавну прокрутку, Pocket/Telemetry, RAM-кеш обмежено до `32 МБ`, JS heap до `64 МБ`, а `userContent.css` прибирає `backdrop-filter: blur()` та важкі CSS-переходи на Atom N450 (`i915`).
-  - Для Chromium/Chrome застосовуються `--disable-extensions`, `--disable-background-networking`, `--force-dark-mode`, `--lang=uk`, `--js-flags=--max-old-space-size=192`.
-  - Кнопка **`Онов / Reload`** перезапускає лише ліву панель Джеміні (звільняє RAM браузера без закриття правого `bash`).
-- На новіших процесорах із `pclmulqdq` також доступний режим `--agy` (`agy login`), а `.deb` жорстко встановлює `xterm` і `libxft2`.
+  - `ШІ / AI` (`100/0`) — Лише Джеміні на весь екран
+  - `Т / Term` (`0/100`) — Лише Термінал на весь екран
+- **Полегшена веб-частина Джеміні (оптимізовано під Atom N450 / 2 GB RAM)**:
+  - `WEBKIT_HARDWARE_ACCELERATION_POLICY_NEVER` (без глюків застарілого OpenGL `i915`), `WEBKIT_CACHE_MODEL_DOCUMENT_VIEWER`, вимкнений `page_cache` і плавна прокрутка, а також інжектований легкий CSS (`animation-duration: 0.001ms`, `backdrop-filter: none`, приховані зайві дисклеймери).
+  - Збереження Google-сесії й cookies у `~/.config/n210-gemini/webkit/` (без жодного `API_KEY`).
+  - Кнопка **`Онов / Reload`** перезавантажує лише ліву веб-панель без втрати роботи в правому терміналі `bash`.
+- На новіших процесорах із `pclmulqdq` також доступний режим `--agy` (`agy login`), а `.deb` підтягує `libwebkit2gtk-4.1-0` і `libvte-2.91-0` з офіційних репозиторіїв Debian/antiX.
 
 ### Перший запуск
 
@@ -62,15 +64,15 @@ chmod +x install.sh
 ```
 
 Скрипт автоматично:
-1. Перевірить та встановить системні залежності (`tmux`, `libncurses-dev`, `libcurl4-openssl-dev`, `xterm`, `make`, `gcc`, `pkg-config`, `curl`).
-2. Збере нативний C11-клієнт `n210-gemini` (з `-march=bonnell -mtune=bonnell` на Intel Atom).
-3. Встановить `n210-gemini`, `n210-gemini-google`, `n210-gemini-launch`, конфігурацію `tmux.conf`, ярлик `.desktop` та правила безрамкового вікна IceWM (`1024x574`).
+1. Перевірить та встановить системні залежності (`tmux`, `libncurses-dev`, `libcurl4-openssl-dev`, `libgtk-3-dev`, `libwebkit2gtk-4.1-dev`, `libvte-2.91-dev`, `make`, `gcc`, `pkg-config`, `curl`).
+2. Збере нативні C11-компоненти `n210-gemini` та `n210-gemini-host` (з `-march=bonnell -mtune=bonnell` на Intel Atom).
+3. Встановить `n210-gemini`, `n210-gemini-host`, `n210-gemini-google`, `n210-gemini-launch`, `tmux.conf`, власну іконку `.svg`/`.png`, ярлик `.desktop` та правила безрамкового вікна IceWM (`1024x574`).
 4. Встановить офіційний `agy` для вашого користувача через `https://antigravity.google/cli/install.sh` (для офлайн-встановлення або CI використовуйте `./install.sh --skip-agy`).
 
 Або вручну / Manual build:
 
 ```bash
-sudo apt install tmux libncurses-dev libcurl4-openssl-dev xterm make gcc pkg-config curl
+sudo apt install tmux libncurses-dev libcurl4-openssl-dev libgtk-3-dev libwebkit2gtk-4.1-dev libvte-2.91-dev make gcc pkg-config curl ca-certificates
 make BONNELL=1        # на Samsung N210 (Atom N450)
 make test
 make strip

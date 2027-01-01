@@ -7,7 +7,7 @@ if [ -n "${HOME:-}" ]; then
 fi
 export PATH
 
-N210_VERSION="1.4.0"
+N210_VERSION="1.5.0"
 SELF="$0"
 TMUX_SOCKET="${N210_TMUX_SOCKET:-n210-gemini}"
 SESSION_NAME="${N210_SESSION_NAME:-n210}"
@@ -54,7 +54,7 @@ cpu_supports_agy() {
 print_version() {
     printf 'n210-gemini %s\n' "$N210_VERSION"
     if ! cpu_supports_agy; then
-        printf 'Режим / Mode: Джеміні Веб (Google Web https://gemini.google.com) + Термінал / Terminal bash (без API-ключа / no API key)\n'
+        printf 'Режим / Mode: Вбудований Джеміні + Термінал / Built-in WebKit Gemini + VTE bash (без API-ключа / no API key)\n'
         return 0
     fi
     if command -v agy >/dev/null 2>&1; then
@@ -65,7 +65,7 @@ print_version() {
             printf 'agy: встановлено / installed\n'
         fi
     else
-        printf 'agy: не встановлено / not installed (веб-режим / web mode --web)\n'
+        printf 'agy: не встановлено / not installed (вбудований режим / built-in mode --web)\n'
     fi
 }
 
@@ -73,12 +73,12 @@ print_help() {
     cat <<'EOF'
 Використання / Usage: n210-gemini-launch [ОПЦІЇ / OPTIONS]
 
-Єдине легке вікно: Джеміні / Gemini (зліва / left) + Термінал / Terminal bash (справа / right).
-На Samsung N210 (Intel Atom N450) відкриває полегшений gemini.google.com у браузері
-(вхід через Google-пошту і пароль, без API-ключа) та вбудований xterm поруч.
+Повноцінна одно-віконна програма (без зовнішнього браузера Firefox/Chrome):
+ліворуч вбудований полегшений Джеміні / Gemini (вхід поштою Google, без API-ключа),
+праворуч вбудований термінал bash / Built-in VTE bash terminal.
 
 Опції / Options:
-  --web               Веб-чат Джеміні + bash / Web Gemini + bash
+  --web               Вбудований Джеміні + Термінал / Built-in Gemini + Terminal
   -l, --layout <mode> Макет вікна / Layout: 50/50, 62/38, 75/25, 35/65, 100/0 (ai), 0/100 (term)
   --agy               Режим Google Antigravity CLI / Antigravity CLI mode (потрібен pclmulqdq)
   --login             Увійти через Google / Google Sign-In
@@ -88,7 +88,7 @@ print_help() {
   --api               Легкий C11-клієнт з API-ключем / Lightweight C11 API client
   -k, --key-file <p>  Файл API-ключа / API key file (--api)
   -a, --ascii         ASCII-рамки / ASCII frames (--api)
-  --new               Перестворити вікна / Recreate session
+  --new               Перестворити сесію / Recreate session
   -v, --version       Показати версію / Show version
   -h, --help          Довідка / Show help
 EOF
@@ -546,17 +546,18 @@ snap_split_windows() {
 
 run_web_split() {
     CFG_ROOT="${XDG_CONFIG_HOME:-${HOME:-/tmp}/.config}/n210-gemini"
+    WEBKIT_DIR="$CFG_ROOT/webkit"
     FF_PROFILE="$CFG_ROOT/firefox-profile"
     CHR_PROFILE="$CFG_ROOT/chromium-profile"
 
     if [ "$OPT_LOGOUT" -eq 1 ]; then
-        rm -rf "$FF_PROFILE" "$CHR_PROFILE"
-        echo "Дані входу Google у веб-профілі очищено / Google Web sign-in profile cleared."
+        rm -rf "$WEBKIT_DIR" "$FF_PROFILE" "$CHR_PROFILE"
+        echo "Дані входу Google очищено / Google sign-in session cleared."
         return 0
     fi
 
     if [ -z "${DISPLAY:-}" ]; then
-        echo "Помилка / Error: веб-режим потребує X11 (\$DISPLAY)." >&2
+        echo "Помилка / Error: графічний режим потребує X11 (\$DISPLAY)." >&2
         echo "Запустіть «N210 Джеміні + Термінал» з меню IceWM / Launch from IceWM menu." >&2
         exit 1
     fi
@@ -566,132 +567,29 @@ run_web_split() {
         WEB_URL="https://accounts.google.com/ServiceLogin?hl=uk&continue=https%3A%2F%2Fgemini.google.com%2Fapp%3Fhl%3Duk"
     fi
 
-    BROWSER_BIN=$(find_web_browser || true)
-    if [ -z "$BROWSER_BIN" ]; then
-        msg="Не знайдено браузер (firefox-esr / chromium) / No browser found. Install: sudo apt install -y firefox-esr"
-        echo "Помилка / Error: $msg" >&2
-        if command -v xterm >/dev/null 2>&1; then
-            xterm -title "N210 Джеміні / Gemini" -e sh -c 'printf "%s\n\nНатисніть Enter / Press Enter..." "$1"; read -r _' sh "$msg" || true
-        fi
+    HOST_BIN="${N210_HOST_BIN:-$(find_bin n210-gemini-host 2>/dev/null || true)}"
+    if [ -z "$HOST_BIN" ] || [ ! -x "$HOST_BIN" ]; then
+        echo "Помилка / Error: вбудований хост n210-gemini-host не знайдено." >&2
         exit 1
     fi
 
     detect_workarea
     detect_font
-    HALF_W=$((WORK_W / 2))
-    RIGHT_X=$((WORK_X + HALF_W))
-    RIGHT_W=$((WORK_W - HALF_W))
     USER_SHELL="${SHELL:-/bin/bash}"
 
-    PANE_H=$((WORK_H - 28))
-    [ "$PANE_H" -gt 120 ] || PANE_H="$WORK_H"
-    BROWSER_NAME=$(basename -- "$BROWSER_BIN")
-    case "$BROWSER_NAME" in
-        chromium|chromium-browser|google-chrome|google-chrome-stable|brave-browser|vivaldi)
-            mkdir -p "$CHR_PROFILE"
-            set -- \
-                --app="$WEB_URL" \
-                --class=N210GeminiWeb \
-                --name=N210GeminiWeb \
-                --user-data-dir="$CHR_PROFILE" \
-                --window-position="${WORK_X},${WORK_Y}" \
-                --window-size="${HALF_W},${PANE_H}" \
-                --lang=uk \
-                --force-dark-mode \
-                --disable-extensions \
-                --disable-background-networking \
-                --disable-sync \
-                --disable-smooth-scrolling \
-                --js-flags=--max-old-space-size=192 \
-                --no-first-run \
-                --no-default-browser-check
-            ;;
-        firefox|firefox-esr|librewolf)
-            ensure_firefox_profile "$FF_PROFILE"
-            if command -v pkill >/dev/null 2>&1; then
-                pkill -f "$FF_PROFILE" >/dev/null 2>&1 || true
-                sleep 0.2
-            fi
-            rm -rf \
-                "$FF_PROFILE/sessionstore-backups" \
-                "$FF_PROFILE"/sessionstore.* \
-                "$FF_PROFILE"/sessionCheckpoints.json* \
-                "$FF_PROFILE"/recovery.* \
-                "$FF_PROFILE/.parentlock"
-            set -- \
-                --no-remote \
-                --profile "$FF_PROFILE" \
-                --class N210GeminiWeb \
-                --name N210GeminiWeb \
-                --width "$HALF_W" \
-                --height "$PANE_H" \
-                "$WEB_URL"
-            ;;
-        *)
-            set -- "$WEB_URL"
-            ;;
-    esac
+    export WEBKIT_DISABLE_COMPOSITING_MODE=1
+    export WEBKIT_DISABLE_DMABUF_RENDERER=1
+    export MALLOC_ARENA_MAX=2
 
-    HOST_BIN="${N210_HOST_BIN:-$(find_bin n210-gemini-host 2>/dev/null || true)}"
-    if [ -n "$HOST_BIN" ] && [ -x "$HOST_BIN" ] && { command -v xterm >/dev/null 2>&1 || command -v stterm >/dev/null 2>&1; }; then
-        exec "$HOST_BIN" \
-            -w "$WORK_W" \
-            -H "$WORK_H" \
-            -l "$OPT_LAYOUT" \
-            -m N210GeminiWeb \
-            -f "$FONT_OPT" \
-            -s "$FONT_SZ" \
-            -S "$USER_SHELL" \
-            -- "$BROWSER_BIN" "$@"
-    fi
-
-    # Fallback if n210-gemini-host or xterm is missing
-    "$BROWSER_BIN" "$@" >/dev/null 2>&1 &
-    WEB_PID=$!
-
-    if [ "$FONT_OPT" = "Terminus" ]; then
-        TERM_COLS=$((RIGHT_W / 8))
-        TERM_ROWS=$((WORK_H / 16))
-    else
-        TERM_COLS=$((RIGHT_W / 7))
-        TERM_ROWS=$((WORK_H / 15))
-    fi
-    [ "$TERM_COLS" -lt 40 ] && TERM_COLS=64
-    [ "$TERM_ROWS" -lt 16 ] && TERM_ROWS=35
-
-    TERM_PID=""
-    if command -v xterm >/dev/null 2>&1; then
-        xterm \
-            -class N210GeminiTerm \
-            -name N210GeminiTerm \
-            -title "N210 Terminal" \
-            -tn xterm-256color \
-            -u8 \
-            -xrm 'XTerm*metaSendsEscape: true' \
-            -xrm 'XTerm*altSendsEscape: true' \
-            -xrm 'XTerm*eightBitInput: false' \
-            -xrm 'XTerm*bellIsUrgent: false' \
-            -bg '#0c0e12' \
-            -fg '#e4e7eb' \
-            +sb -b 0 -bw 0 \
-            -fa "$FONT_OPT" -fs "$FONT_SZ" \
-            -geometry "${TERM_COLS}x${TERM_ROWS}+${RIGHT_X}+${WORK_Y}" \
-            -e sh -c 'stty -ixon 2>/dev/null || true; exec "$1" -i' sh "$USER_SHELL" \
-            >/dev/null 2>&1 &
-        TERM_PID=$!
-    elif command -v stterm >/dev/null 2>&1; then
-        stterm -c N210GeminiTerm -t "N210 Terminal" -g "${TERM_COLS}x${TERM_ROWS}+${RIGHT_X}+${WORK_Y}" \
-            -e sh -c 'stty -ixon 2>/dev/null || true; exec "$1" -i' sh "$USER_SHELL" \
-            >/dev/null 2>&1 &
-        TERM_PID=$!
-    elif command -v roxterm >/dev/null 2>&1; then
-        roxterm --separate --hide-menubar --title="N210 Terminal" --geometry="${TERM_COLS}x${TERM_ROWS}+${RIGHT_X}+${WORK_Y}" \
-            -e sh -c 'stty -ixon 2>/dev/null || true; exec "$1" -i' sh "$USER_SHELL" \
-            >/dev/null 2>&1 &
-        TERM_PID=$!
-    fi
-
-    snap_split_windows "$WEB_PID" "$TERM_PID" "$WORK_X" "$WORK_Y" "$HALF_W" "$WORK_H" "$RIGHT_X" "$RIGHT_W"
+    exec "$HOST_BIN" \
+        -w "$WORK_W" \
+        -H "$WORK_H" \
+        -l "$OPT_LAYOUT" \
+        -u "$WEB_URL" \
+        -d "$WEBKIT_DIR" \
+        -f "$FONT_OPT" \
+        -s "$FONT_SZ" \
+        -S "$USER_SHELL"
 }
 
 run_tmux_session() {

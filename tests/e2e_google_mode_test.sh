@@ -249,7 +249,7 @@ env -u HOME "$GOOGLE_BIN" --help >/dev/null
 rm -f "$X11_TRAP_FILE"
 v_out=$(DISPLAY=":99" N210_FORCE_CPU_AGY=1 PATH="$WORK_DIR/mockbin:$WORK_DIR/mockx11:$BASE_PATH" "$LAUNCH_BIN" --version)
 case "$v_out" in
-    *"n210-gemini 1.4.0"* ) ;;
+    *"n210-gemini 1.5.0"* ) ;;
     *) echo "ERROR: Unexpected launch --version output: $v_out" >&2; exit 1 ;;
 esac
 case "$v_out" in
@@ -259,20 +259,20 @@ esac
 
 v_atom=$(DISPLAY=":99" N210_FORCE_NO_PCLMUL=1 PATH="$WORK_DIR/mockbin:$WORK_DIR/mockx11:$BASE_PATH" "$LAUNCH_BIN" --version)
 case "$v_atom" in
-    *"n210-gemini 1.4.0"*"Google Web"* ) ;;
+    *"n210-gemini 1.5.0"*"WebKit Gemini"* ) ;;
     *) echo "ERROR: Unexpected Atom N450 --version output: $v_atom" >&2; exit 1 ;;
 esac
 
 v_short=$(DISPLAY=":99" PATH="$WORK_DIR/mockx11:$BASE_PATH" env -u HOME "$LAUNCH_BIN" -v)
 case "$v_short" in
-    *"n210-gemini 1.4.0"*) ;;
+    *"n210-gemini 1.5.0"*) ;;
     *) echo "ERROR: Unexpected launch -v output: $v_short" >&2; exit 1 ;;
 esac
 [ ! -e "$X11_TRAP_FILE" ] || { echo "ERROR: X11 spawned during --version" >&2; exit 1; }
-[ "$("$GOOGLE_BIN" --version)" = "n210-gemini-google 1.4.0" ]
-[ "$("$C11_BIN" --version)" = "n210-gemini 1.4.0" ]
-[ "$("$C11_BIN" -V)" = "n210-gemini 1.4.0" ]
-[ "$("$REPO_DIR/n210-gemini-host" -v)" = "n210-gemini-host 1.4.0" ]
+[ "$("$GOOGLE_BIN" --version)" = "n210-gemini-google 1.5.0" ]
+[ "$("$C11_BIN" --version)" = "n210-gemini 1.5.0" ]
+[ "$("$C11_BIN" -V)" = "n210-gemini 1.5.0" ]
+[ "$("$REPO_DIR/n210-gemini-host" -v)" = "n210-gemini-host 1.5.0" ]
 
 # Bare n210-gemini without GEMINI_API_KEY and without --api must ALWAYS hand off to n210-gemini-launch,
 # EVEN when N210_TERM_PANE is inherited from the right terminal pane!
@@ -289,7 +289,7 @@ ho_out2=$(env -u GEMINI_API_KEY N210_TERM_PANE="%7" PATH="$WORK_DIR/handoff_bin:
 [ "$ho_out2" = "HANDOFF_LAUNCH pane=unset args=" ] || { echo "ERROR: n210-gemini inside N210_TERM_PANE failed handoff: $ho_out2" >&2; exit 1; }
 echo "[PASS] Case 0: CLI validation, --version, Atom pclmul guard & bare handoff verified"
 
-echo "=== Case 1: Atom N450 (no pclmulqdq) single unified window + multi-layout (Web + Terminal) ==="
+echo "=== Case 1: Atom N450 self-contained native GTK3+WebKit+VTE window (zero external browser) ==="
 WEB_LOG="$WORK_DIR/web_split.log"
 cat > "$WORK_DIR/mockweb/xprop" <<'EOF'
 #!/bin/sh
@@ -299,57 +299,30 @@ cat > "$WORK_DIR/mockweb/n210-gemini-host" <<EOF
 #!/bin/sh
 printf 'host %s\n' "\$*" >> "$WEB_LOG"
 EOF
-cat > "$WORK_DIR/mockweb/firefox" <<EOF
-#!/bin/sh
-printf 'firefox %s\n' "\$*" >> "$WEB_LOG"
-EOF
-cat > "$WORK_DIR/mockweb/chromium" <<EOF
-#!/bin/sh
-printf 'chromium %s\n' "\$*" >> "$WEB_LOG"
-EOF
-cat > "$WORK_DIR/mockweb/xterm" <<EOF
-#!/bin/sh
-printf 'xterm %s\n' "\$*" >> "$WEB_LOG"
-EOF
-chmod 0755 "$WORK_DIR/mockweb/xprop" "$WORK_DIR/mockweb/n210-gemini-host" "$WORK_DIR/mockweb/firefox" "$WORK_DIR/mockweb/chromium" "$WORK_DIR/mockweb/xterm"
+chmod 0755 "$WORK_DIR/mockweb/xprop" "$WORK_DIR/mockweb/n210-gemini-host"
 
-# Seed stale Firefox sessionstore file to verify cleanup before launch
-mkdir -p "$XDG_CONFIG_HOME/n210-gemini/firefox-profile/sessionstore-backups"
-touch "$XDG_CONFIG_HOME/n210-gemini/firefox-profile/sessionstore.jsonlz4"
-touch "$XDG_CONFIG_HOME/n210-gemini/firefox-profile/sessionstore-backups/recovery.jsonlz4"
-
-N210_FORCE_NO_PCLMUL=1 N210_HOST_BIN="$WORK_DIR/mockweb/n210-gemini-host" N210_BROWSER="$WORK_DIR/mockweb/firefox" DISPLAY=":99" PATH="$WORK_DIR/mockweb:$WORK_DIR/mockbin:$BASE_PATH" "$LAUNCH_BIN" -l 75/25
-if ! grep -q "host -w 1024 -H 574 -l 75/25 -m N210GeminiWeb .* -- $WORK_DIR/mockweb/firefox --no-remote --profile $XDG_CONFIG_HOME/n210-gemini/firefox-profile --class N210GeminiWeb --name N210GeminiWeb --width 512 --height 546 https://gemini.google.com/app?hl=uk" "$WEB_LOG"; then
-    echo "ERROR: Expected unified n210-gemini-host Firefox launch with -l 75/25 on Atom N450:" >&2
+N210_FORCE_NO_PCLMUL=1 N210_HOST_BIN="$WORK_DIR/mockweb/n210-gemini-host" DISPLAY=":99" PATH="$WORK_DIR/mockweb:$WORK_DIR/mockbin:$BASE_PATH" "$LAUNCH_BIN" -l 75/25
+if ! grep -q "host -w 1024 -H 574 -l 75/25 -u https://gemini.google.com/app?hl=uk -d $XDG_CONFIG_HOME/n210-gemini/webkit " "$WEB_LOG"; then
+    echo "ERROR: Expected built-in n210-gemini-host launch with -l 75/25 on Atom N450:" >&2
     cat "$WEB_LOG" >&2
     exit 1
 fi
-[ ! -e "$XDG_CONFIG_HOME/n210-gemini/firefox-profile/sessionstore.jsonlz4" ]
-[ ! -e "$XDG_CONFIG_HOME/n210-gemini/firefox-profile/sessionstore-backups" ]
-[ -f "$XDG_CONFIG_HOME/n210-gemini/firefox-profile/user.js" ]
-[ -f "$XDG_CONFIG_HOME/n210-gemini/firefox-profile/chrome/userChrome.css" ]
-[ -f "$XDG_CONFIG_HOME/n210-gemini/firefox-profile/chrome/userContent.css" ]
-grep -q '"fission.autostart", false' "$XDG_CONFIG_HOME/n210-gemini/firefox-profile/user.js"
-grep -q '"browser.cache.memory.capacity", 32768' "$XDG_CONFIG_HOME/n210-gemini/firefox-profile/user.js"
-grep -q '"ui.prefersReducedMotion", 1' "$XDG_CONFIG_HOME/n210-gemini/firefox-profile/user.js"
-grep -q '"browser.sessionstore.max_resumed_crashes", 0' "$XDG_CONFIG_HOME/n210-gemini/firefox-profile/user.js"
-grep -q '"ui.systemUsesDarkTheme", 1' "$XDG_CONFIG_HOME/n210-gemini/firefox-profile/user.js"
-grep -q 'backdrop-filter: none' "$XDG_CONFIG_HOME/n210-gemini/firefox-profile/chrome/userContent.css"
 
 : > "$WEB_LOG"
-N210_FORCE_NO_PCLMUL=1 N210_HOST_BIN="$WORK_DIR/mockweb/n210-gemini-host" N210_BROWSER="$WORK_DIR/mockweb/chromium" DISPLAY=":99" PATH="$WORK_DIR/mockweb:$WORK_DIR/mockbin:$BASE_PATH" "$LAUNCH_BIN" --login
-if ! grep -q "host -w 1024 -H 574 -l 50/50 -m N210GeminiWeb .* -- $WORK_DIR/mockweb/chromium --app=https://accounts.google.com/ServiceLogin?hl=uk&continue=https%3A%2F%2Fgemini.google.com%2Fapp%3Fhl%3Duk --class=N210GeminiWeb --name=N210GeminiWeb --user-data-dir=$XDG_CONFIG_HOME/n210-gemini/chromium-profile --window-position=0,0 --window-size=512,546" "$WEB_LOG"; then
-    echo "ERROR: Expected unified n210-gemini-host Chromium --app login launch:" >&2
+N210_FORCE_NO_PCLMUL=1 N210_HOST_BIN="$WORK_DIR/mockweb/n210-gemini-host" DISPLAY=":99" PATH="$WORK_DIR/mockweb:$WORK_DIR/mockbin:$BASE_PATH" "$LAUNCH_BIN" --login
+if ! grep -q "host -w 1024 -H 574 -l 50/50 -u https://accounts.google.com/ServiceLogin?hl=uk&continue=https%3A%2F%2Fgemini.google.com%2Fapp%3Fhl%3Duk -d $XDG_CONFIG_HOME/n210-gemini/webkit " "$WEB_LOG"; then
+    echo "ERROR: Expected built-in n210-gemini-host Google login launch:" >&2
     cat "$WEB_LOG" >&2
     exit 1
 fi
 
+mkdir -p "$XDG_CONFIG_HOME/n210-gemini/webkit/data"
+touch "$XDG_CONFIG_HOME/n210-gemini/webkit/cookies.sqlite"
 N210_FORCE_NO_PCLMUL=1 "$LAUNCH_BIN" --logout >/dev/null
-[ ! -e "$XDG_CONFIG_HOME/n210-gemini/firefox-profile" ]
-[ ! -e "$XDG_CONFIG_HOME/n210-gemini/chromium-profile" ]
+[ ! -e "$XDG_CONFIG_HOME/n210-gemini/webkit" ]
 
-# Live Xvfb + IceWM verification of n210-gemini-host single-window embedding & multi-layout F11 cycling
-if command -v Xvfb >/dev/null 2>&1 && command -v icewm >/dev/null 2>&1 && command -v xdotool >/dev/null 2>&1 && command -v xterm >/dev/null 2>&1; then
+# Live Xvfb + IceWM verification of single native GTK3+WebKit+VTE window, F11, F12 & VTE typing
+if command -v Xvfb >/dev/null 2>&1 && command -v icewm >/dev/null 2>&1 && command -v xdotool >/dev/null 2>&1; then
     XDISP=":88"
     Xvfb "$XDISP" -screen 0 1024x600x24 >/dev/null 2>&1 &
     XVFB_PID=$!
@@ -357,50 +330,35 @@ if command -v Xvfb >/dev/null 2>&1 && command -v icewm >/dev/null 2>&1 && comman
     DISPLAY="$XDISP" icewm >/dev/null 2>&1 &
     ICEWM_PID=$!
     sleep 0.4
-    DISPLAY="$XDISP" "$REPO_DIR/n210-gemini-host" -w 1024 -H 574 -m N210GeminiWeb -- \
-        xterm -class N210GeminiWeb -name N210GeminiWeb -title "Mock Left Web" -e sh -c 'sleep 10' >/dev/null 2>&1 &
+    TEST_DATA="$WORK_DIR/live_webkit_data"
+    VTE_OUT="$WORK_DIR/vte_typed.txt"
+    DISPLAY="$XDISP" "$REPO_DIR/n210-gemini-host" -w 1024 -H 574 -u "about:blank" -d "$TEST_DATA" -S /bin/bash >/dev/null 2>&1 &
     HOST_PID=$!
-    sleep 1.4
+    sleep 1.8
     HOST_CNT=$(DISPLAY="$XDISP" xdotool search --onlyvisible --class '^N210Gemini$' 2>/dev/null | wc -l || echo 0)
     HOST_WID=$(DISPLAY="$XDISP" xdotool search --onlyvisible --class '^N210Gemini$' 2>/dev/null | head -n 1 || true)
-    LEFT_WID=$(DISPLAY="$XDISP" xdotool search --onlyvisible --class '^N210GeminiWeb$' 2>/dev/null | head -n 1 || true)
-    LEFT_W=""
-    LEFT_W_62=""
-    LEFT_W_75=""
-    LEFT_W_35=""
     NET_CLIENTS=""
-    if [ -n "$LEFT_WID" ]; then
-        LEFT_W=$(DISPLAY="$XDISP" xdotool getwindowgeometry --shell "$LEFT_WID" 2>/dev/null | awk -F= '/^WIDTH=/{print $2}')
-    fi
     if [ -x /usr/bin/xprop ]; then
         NET_CLIENTS=$(DISPLAY="$XDISP" /usr/bin/xprop -root _NET_CLIENT_LIST 2>/dev/null | grep -o '0x[0-9a-fA-F]\+' | wc -l || echo 0)
     fi
-    if [ -n "$HOST_WID" ] && [ -n "$LEFT_WID" ]; then
-        # F11 cycles: 50/50 -> 62/38 -> 75/25 -> 35/65
-        DISPLAY="$XDISP" xdotool key F11 2>/dev/null || true
+    if [ -n "$HOST_WID" ]; then
+        # Switch focus to built-in VTE terminal with F12 and type stty size command!
+        DISPLAY="$XDISP" xdotool key F12 2>/dev/null || true
+        sleep 0.25
+        DISPLAY="$XDISP" xdotool type --delay 5 "stty size > $VTE_OUT" 2>/dev/null || true
+        DISPLAY="$XDISP" xdotool key Return 2>/dev/null || true
         sleep 0.35
-        LEFT_W_62=$(DISPLAY="$XDISP" xdotool getwindowgeometry --shell "$LEFT_WID" 2>/dev/null | awk -F= '/^WIDTH=/{print $2}')
-        DISPLAY="$XDISP" xdotool key F11 2>/dev/null || true
-        sleep 0.35
-        LEFT_W_75=$(DISPLAY="$XDISP" xdotool getwindowgeometry --shell "$LEFT_WID" 2>/dev/null | awk -F= '/^WIDTH=/{print $2}')
-        DISPLAY="$XDISP" xdotool key F11 2>/dev/null || true
-        sleep 0.35
-        LEFT_W_35=$(DISPLAY="$XDISP" xdotool getwindowgeometry --shell "$LEFT_WID" 2>/dev/null | awk -F= '/^WIDTH=/{print $2}')
     fi
     kill "$HOST_PID" "$ICEWM_PID" "$XVFB_PID" >/dev/null 2>&1 || true
     wait "$HOST_PID" "$ICEWM_PID" "$XVFB_PID" >/dev/null 2>&1 || true
     [ "$HOST_CNT" -eq 1 ] || { echo "ERROR: Expected exactly 1 'N210Gemini' top-level window, got $HOST_CNT" >&2; exit 1; }
-    [ -n "$HOST_WID" ] || { echo "ERROR: N210Gemini unified host window not found in Xvfb" >&2; exit 1; }
-    [ -n "$LEFT_WID" ] || { echo "ERROR: N210GeminiWeb child not found inside Xvfb" >&2; exit 1; }
-    [ -n "$LEFT_W" ] && [ "$LEFT_W" -le 512 ] || { echo "ERROR: Expected 50/50 left width <= 512, got $LEFT_W" >&2; exit 1; }
+    [ -n "$HOST_WID" ] || { echo "ERROR: N210Gemini native window not found in Xvfb" >&2; exit 1; }
     if [ -n "$NET_CLIENTS" ]; then
         [ "$NET_CLIENTS" -eq 1 ] || { echo "ERROR: Expected exactly 1 top-level window in _NET_CLIENT_LIST, got $NET_CLIENTS" >&2; exit 1; }
     fi
-    [ -n "$LEFT_W_62" ] && [ "$LEFT_W_62" -gt 580 ] || { echo "ERROR: Expected 62/38 left width > 580, got $LEFT_W_62" >&2; exit 1; }
-    [ -n "$LEFT_W_75" ] && [ "$LEFT_W_75" -gt 720 ] || { echo "ERROR: Expected 75/25 left width > 720, got $LEFT_W_75" >&2; exit 1; }
-    [ -n "$LEFT_W_35" ] && [ "$LEFT_W_35" -lt 400 ] || { echo "ERROR: Expected 35/65 left width < 400, got $LEFT_W_35" >&2; exit 1; }
+    [ -s "$VTE_OUT" ] || { echo "ERROR: VTE right-pane keyboard input failed after F12" >&2; exit 1; }
 fi
-echo "[PASS] Case 1: Atom N450 single unified window (6 layouts + Xft bilingual UI + light profile) verified"
+echo "[PASS] Case 1: Atom N450 self-contained single native window (GTK3+WebKit+VTE, F12 & VTE typing) verified"
 
 export N210_FORCE_CPU_AGY=1
 

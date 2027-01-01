@@ -110,11 +110,11 @@ fix_owner() {
     fi
 }
 
-echo "=== Встановлення / Install: n210-gemini v1.4.0 (Samsung N210 / antiX-26.1 / Debian 13) ==="
+echo "=== Встановлення / Install: n210-gemini v1.5.0 (Samsung N210 / antiX-26.1 / Debian 13) ==="
 
 # 1. Check / install dependencies
 if [ "$SKIP_DEPS" -eq 0 ] && command -v apt-get >/dev/null 2>&1; then
-    PKGS="tmux libncurses-dev libcurl4-openssl-dev libx11-dev libxft-dev xterm make gcc pkg-config curl ca-certificates wmctrl x11-utils"
+    PKGS="tmux libncurses-dev libcurl4-openssl-dev libgtk-3-dev libwebkit2gtk-4.1-dev libvte-2.91-dev xterm make gcc pkg-config curl ca-certificates"
     MISSING=""
     for pkg in $PKGS; do
         if ! dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q "install ok installed"; then
