@@ -853,6 +853,48 @@ NAME       TYPE SIZE USED PRIO
       </div>
     </section>
 
+    <section class="section" id="uninstall" aria-labelledby="uninstall-title">
+      <h2 class="section-title" id="uninstall-title">Як видалити програму</h2>
+      <div class="guide-grid">
+        <article class="guide-card">
+          <h3>Видалення <code>n210-gemini</code></h3>
+          <ul>
+            <li>
+              <strong>Якщо встановлювали через <code>.deb</code> пакет:</strong><br>
+              <code>sudo apt remove -y n210-gemini</code>
+            </li>
+            <li>
+              <strong>Якщо встановлювали з архіву <code>.tar.gz</code></strong> (з теки <code>n210-gemini-1.1.0</code>):<br>
+              <code>sudo make uninstall</code><br>
+              <small>(якщо ставили у домашню теку — <code>make PREFIX="$HOME/.local" uninstall</code>)</small>
+            </li>
+            <li>
+              <strong>Якщо теку з архівом уже видалено:</strong><br>
+              <code>sudo rm -rf /usr/local/bin/n210-gemini /usr/local/bin/n210-gemini-google /usr/local/bin/n210-gemini-launch /usr/local/share/n210-gemini /usr/local/share/applications/n210-gemini.desktop ~/.local/share/applications/n210-gemini.desktop</code>
+            </li>
+          </ul>
+        </article>
+
+        <article class="guide-card">
+          <h3>Повне очищення даних, акаунта й IceWM (за бажанням)</h3>
+          <ul>
+            <li>
+              <strong>Вийти з Google-акаунта та видалити <code>agy</code>:</strong><br>
+              <code>agy logout; rm -rf ~/.local/bin/agy ~/.gemini</code>
+            </li>
+            <li>
+              <strong>Видалити локальні налаштування, API-ключ і історію чату:</strong><br>
+              <code>rm -rf ~/.config/n210-gemini ~/.local/share/n210-gemini</code>
+            </li>
+            <li>
+              <strong>Прибрати правила вікна IceWM (якщо додавали під час встановлення):</strong><br>
+              <code>sed -i '/N210Gemini\./d; /# n210-gemini/d' ~/.icewm/winoptions &amp;&amp; (icesh restart || pkill -HUP -x icewm)</code>
+            </li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
     <footer>
       <p>
         n210-gemini v1.1.0 для Samsung N210 (antiX-26.1 / Debian 13 Trixie / IceWM 4.1.0) ·
