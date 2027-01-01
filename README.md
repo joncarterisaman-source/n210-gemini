@@ -1,19 +1,19 @@
-# N210 Джеміні + Термінал / N210 Gemini + Terminal (v1.8.0)
+# N210 Джеміні + Термінал / N210 Gemini + Terminal (v1.9.0)
 
 > Збережені точки відновлення: **РУТА** (`v1.5.2`, гілка та тег [`ruta`](https://github.com/joncarterisaman-source/n210-gemini/tree/ruta)) і **ПІДЖІОТО** (`v1.3.1`, гілка та тег [`pidzhioto`](https://github.com/joncarterisaman-source/n210-gemini/tree/pidzhioto)).
 
-**Повноцінна одно-віконна програма (`N210 Джеміні + Термінал / N210 Gemini + Terminal`)** для нетбука **Samsung N210** (Intel Atom N450, 2 GB RAM, 5400 RPM HDD, екран 1024×600, **antiX-26.1 / Debian 13 Trixie**, **IceWM 4.1.0**): верхня темна дворядкова панель керування з великим жирним шрифтом (`13px`), проміжками (`6px`) та **центральним блоком `[Джеміні / AI] [F12 ⇄] [Термінал / Term]`**, **власний вбудований браузер WebKit2GTK** для максимально швидкого запуску **Джеміні / Gemini** зліва (вхід поштою Google без `API_KEY`), **власна іконка** (автоматично на робочому столі й у меню Пуск) та **вбудований VTE-термінал `bash`** справа.
+**Повноцінна одно-віконна програма (`N210 Джеміні + Термінал / N210 Gemini + Terminal`)** для нетбука **Samsung N210** (Intel Atom N450, 2 GB RAM, 5400 RPM HDD, екран 1024×600, **antiX-26.1 / Debian 13 Trixie**, **IceWM 4.1.0**): верхня темна дворядкова панель керування з великим жирним шрифтом (`13px`), проміжками (`6px`) та **центральним блоком `[Джеміні / AI] [F12 ⇄] [Термінал / Term]`**, **власний вбудований браузер WebKit2GTK** для **рекордно швидкого запуску Джеміні / Gemini** зліва (вхід поштою Google без `API_KEY`), **власна іконка** (автоматично на робочому столі й у меню Пуск) та **вбудований VTE-термінал `bash`** справа.
 
 ---
 
-## Основні можливості v1.8.0 / Core Features
+## Основні можливості v1.9.0 / Core Features
 
-- **Максимально пришвидшений старт Джеміні на Atom N450**:
-  - у лаунчері `n210-gemini-launch` прибрано повільне сканування кешу шрифтів `fc-list : family` (замінено на миттєві `stat`-перевірки) та вимкнено AT-SPI/accessibility (`NO_AT_BRIDGE=1`, `GTK_A11Y=none`, `G_ENABLE_DIAGNOSTIC=0`);
-  - спавн `bash` у VTE відкладено до `WEBKIT_LOAD_COMMITTED` (або до перемикання на Термінал, з резервним таймером 900 мс), щоб на старті 100% одноядерного CPU й HDD належали Джеміні;
-  - у WebKitGTK програмно вимкнено 14 важких рушійних фіч (`GStreamer`, `ProcessSwapOnCrossSiteNavigation`, `PreferPageRenderingUpdatesNear60FPS`, `CSSTextWrapPretty`, `ServiceWorkers`, `ShouldDeferAsynchronousScriptsUntilAfterDocumentLoadOrFirstPaint`, `ViewTransitions`, `MediaDataLoadsAutomatically`, `WebCodecs*`, `SpeculationRulesPrefetch`, `SpeechSynthesisAPI`);
-  - нативний фільтр `n210_fast_v3` (19 правил у `WebKitUserContentFilterStore`) відсікає рекламу, GTM/Analytics, `ccm/collect`, `play.google.com/log`, `ogads-pa`, `csp.withgoogle.com`, `generate_204`, важкі шрифти Google Sans / Roboto TTF, а також `www.gstatic.com/og/` (~101 КБ скриптів/CSS OneGoogle, зберігаючи кнопку входу) та `www.gstatic.com/gemini/spark/` (`glow_mask.svg`);
-  - `WebKit` + `prefetch_dns` (7 хостів) + `webkit_web_view_load_uri` стартують **до побудови GTK і VTE**, діє дисковий кеш `WEB_BROWSER` і ліміт `384 МБ` RAM, а після `WEBKIT_LOAD_FINISHED` фокус автоматично стає у поле вводу Джеміні.
+- **Реальне прискорення запуску Джеміні до межі платформи на 1-ядерному Atom N450**:
+  - **Прибрано прихований COOP Process Swap**: вимкнення `CrossOriginOpenerPolicy` та `CrossOriginEmbedderPolicy` у WebKitGTK 2.52 усунуло скасування 1-го запиту, зайвий спавн 2-го `WebKitWebProcess` і повторне завантаження HTML (`LOAD_COMMITTED` зрізано з `812.4 ms` до `636.4 ms`, `-21.7%`, завжди 1 `WebKitWebProcess`).
+  - **Усунено race фільтра контенту + прокачка event loop**: `webkit_user_content_filter_store_load` (`n210_fast_v4`) стартує одразу після `gtk_init()` до `webkit_web_view_load_uri()`, а перед `gtk_widget_show_all()` виконується легка прокачка GLib-подій (`T_filter_ready`: `320.4 ms -> 99.4 ms`, `-221 ms`, 0 проскоків заблокованих ресурсів).
+  - **Фільтр `n210_fast_v4`** (розширено до блокування `gemini_sparkle`, `_/bscframe`, `gen_204`, `client_204`, `BardChatUi/jserror`, реклами, аналітики, OneGoogle `og/` і Google Sans TTF; залишено виключно іконкові шрифти `luminous-symbols`, вхід Google і BotGuard/WAA).
+  - **Одноядерний режим JavaScriptCore + X11/Skia**: `JSC_useFTLJIT=false`, `JSC_useConcurrentJIT=false`, `JSC_useConcurrentGC=false`, `WEBKIT_SKIA_CPU_PAINTING_THREADS=1`, `GIO_USE_VFS=local`, `GSETTINGS_BACKEND=memory`, `GDK_BACKEND=x11`, компіляція `host_app.o` з `-O2 -flto` (виграш на всіх метриках A/B і `-15.9 MiB` RSS; регресивний `CSS_NO_ANIM` виключено).
+  - **Повністю відкладений спавн `bash` у VTE**: запускається на `WEBKIT_LOAD_FINISHED` (таймаут `4500 ms`) або миттєво при натисканні `F12`/кліку; із лаунчера прибрано `fc-list` і `xprop|sed`, натомість `icon_from_file` іде до `default_icon_name`.
 - **Автоматична іконка на робочому столі й у меню Пуск**: векторна (`n210-gemini.svg`) та PNG-іконка (`n210-gemini.png`) автоматично додаються у меню програм IceWM і в `~/Desktop/n210-gemini.desktop`.
 - **Кнопки `Джеміні / AI · F12 ⇄ · Термінал / Term` по центру + великий шрифт (`13px bold`) із проміжками (`6px`)**: 1-й ряд — `F3 Терм→ШІ / Grab` + статус зліва, **`Джеміні / AI · F12 ⇄ · Термінал / Term` по центру**, `F1 Дов / ? · ← · Онов / Reload · Закр / X` справа; 2-й ряд — `Макет (F11) / Split:` та 6 макетів (`50/50 · 62/38 · 75/25 · 35/65 · ШІ / AI · Т / Term`). Повноцінні **`Ctrl+C` / `Ctrl+V`** працюють у будь-якій розкладці.
 - **6 варіантів макета / 6 Layout Presets** (кліком по кнопках або клавішею `F11`, чи `--layout` / `-l` з терміналу):

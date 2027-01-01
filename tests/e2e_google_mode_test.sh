@@ -249,7 +249,7 @@ env -u HOME "$GOOGLE_BIN" --help >/dev/null
 rm -f "$X11_TRAP_FILE"
 v_out=$(DISPLAY=":99" N210_FORCE_CPU_AGY=1 PATH="$WORK_DIR/mockbin:$WORK_DIR/mockx11:$BASE_PATH" "$LAUNCH_BIN" --version)
 case "$v_out" in
-    *"n210-gemini 1.8.0"* ) ;;
+    *"n210-gemini 1.9.0"* ) ;;
     *) echo "ERROR: Unexpected launch --version output: $v_out" >&2; exit 1 ;;
 esac
 case "$v_out" in
@@ -259,20 +259,20 @@ esac
 
 v_atom=$(DISPLAY=":99" N210_FORCE_NO_PCLMUL=1 PATH="$WORK_DIR/mockbin:$WORK_DIR/mockx11:$BASE_PATH" "$LAUNCH_BIN" --version)
 case "$v_atom" in
-    *"n210-gemini 1.8.0"*"WebKit Gemini"* ) ;;
+    *"n210-gemini 1.9.0"*"WebKit Gemini"* ) ;;
     *) echo "ERROR: Unexpected Atom N450 --version output: $v_atom" >&2; exit 1 ;;
 esac
 
 v_short=$(DISPLAY=":99" PATH="$WORK_DIR/mockx11:$BASE_PATH" env -u HOME "$LAUNCH_BIN" -v)
 case "$v_short" in
-    *"n210-gemini 1.8.0"*) ;;
+    *"n210-gemini 1.9.0"*) ;;
     *) echo "ERROR: Unexpected launch -v output: $v_short" >&2; exit 1 ;;
 esac
 [ ! -e "$X11_TRAP_FILE" ] || { echo "ERROR: X11 spawned during --version" >&2; exit 1; }
-[ "$("$GOOGLE_BIN" --version)" = "n210-gemini-google 1.8.0" ]
-[ "$("$C11_BIN" --version)" = "n210-gemini 1.8.0" ]
-[ "$("$C11_BIN" -V)" = "n210-gemini 1.8.0" ]
-[ "$("$REPO_DIR/n210-gemini-host" -v)" = "n210-gemini-host 1.8.0" ]
+[ "$("$GOOGLE_BIN" --version)" = "n210-gemini-google 1.9.0" ]
+[ "$("$C11_BIN" --version)" = "n210-gemini 1.9.0" ]
+[ "$("$C11_BIN" -V)" = "n210-gemini 1.9.0" ]
+[ "$("$REPO_DIR/n210-gemini-host" -v)" = "n210-gemini-host 1.9.0" ]
 
 # Bare n210-gemini without GEMINI_API_KEY and without --api must ALWAYS hand off to n210-gemini-launch,
 # EVEN when N210_TERM_PANE is inherited from the right terminal pane!
@@ -302,15 +302,23 @@ EOF
 chmod 0755 "$WORK_DIR/mockweb/xprop" "$WORK_DIR/mockweb/n210-gemini-host"
 
 N210_FORCE_NO_PCLMUL=1 N210_HOST_BIN="$WORK_DIR/mockweb/n210-gemini-host" DISPLAY=":99" PATH="$WORK_DIR/mockweb:$WORK_DIR/mockbin:$BASE_PATH" "$LAUNCH_BIN" -l 75/25
-if ! grep -q "host -w 1024 -H 574 -l 75/25 -u https://gemini.google.com/app?hl=uk -d $XDG_CONFIG_HOME/n210-gemini/webkit " "$WEB_LOG"; then
+if ! grep -q "host -l 75/25 -u https://gemini.google.com/app?hl=uk -d $XDG_CONFIG_HOME/n210-gemini/webkit " "$WEB_LOG"; then
     echo "ERROR: Expected built-in n210-gemini-host launch with -l 75/25 on Atom N450:" >&2
     cat "$WEB_LOG" >&2
     exit 1
 fi
 
 : > "$WEB_LOG"
+N210_CLEAN_LAUNCH=0 N210_FORCE_NO_PCLMUL=1 N210_HOST_BIN="$WORK_DIR/mockweb/n210-gemini-host" DISPLAY=":99" PATH="$WORK_DIR/mockweb:$WORK_DIR/mockbin:$BASE_PATH" "$LAUNCH_BIN" -l 75/25
+if ! grep -q "host -w 1024 -H 574 -l 75/25 -u https://gemini.google.com/app?hl=uk -d $XDG_CONFIG_HOME/n210-gemini/webkit " "$WEB_LOG"; then
+    echo "ERROR: Expected N210_CLEAN_LAUNCH=0 compatibility with -w/-H:" >&2
+    cat "$WEB_LOG" >&2
+    exit 1
+fi
+
+: > "$WEB_LOG"
 N210_FORCE_NO_PCLMUL=1 N210_HOST_BIN="$WORK_DIR/mockweb/n210-gemini-host" DISPLAY=":99" PATH="$WORK_DIR/mockweb:$WORK_DIR/mockbin:$BASE_PATH" "$LAUNCH_BIN" --login
-if ! grep -q "host -w 1024 -H 574 -l 50/50 -u https://accounts.google.com/ServiceLogin?hl=uk&continue=https%3A%2F%2Fgemini.google.com%2Fapp%3Fhl%3Duk -d $XDG_CONFIG_HOME/n210-gemini/webkit " "$WEB_LOG"; then
+if ! grep -q "host -l 50/50 -u https://accounts.google.com/ServiceLogin?hl=uk&continue=https%3A%2F%2Fgemini.google.com%2Fapp%3Fhl%3Duk -d $XDG_CONFIG_HOME/n210-gemini/webkit " "$WEB_LOG"; then
     echo "ERROR: Expected built-in n210-gemini-host Google login launch:" >&2
     cat "$WEB_LOG" >&2
     exit 1

@@ -6,18 +6,83 @@
 #include <vte/vte.h>
 
 #include <ctype.h>
+#include <dirent.h>
 #include <errno.h>
 #include <limits.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "config.h"
 
 #define HDR_H 28
+
+static bool g_bench = false;
+static struct timespec g_t0;
+static gboolean g_filter_done = FALSE;
+
+static bool env_flag(const char *name, bool def_val) {
+    const char *v = getenv(name);
+    if (!v || !v[0]) return def_val;
+    if (strcmp(v, "0") == 0 || strcasecmp(v, "false") == 0 || strcasecmp(v, "no") == 0) {
+        return false;
+    }
+    if (strcmp(v, "1") == 0 || strcasecmp(v, "true") == 0 || strcasecmp(v, "yes") == 0) {
+        return true;
+    }
+    return def_val;
+}
+
+static double bench_ms(void) {
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return (double)(now.tv_sec - g_t0.tv_sec) * 1000.0 +
+           (double)(now.tv_nsec - g_t0.tv_nsec) / 1000000.0;
+}
+
+static int count_webkit_web_processes(void) {
+    DIR *d = opendir("/proc");
+    if (!d) return -1;
+    uid_t my_uid = getuid();
+    int count = 0;
+    struct dirent *ent;
+    while ((ent = readdir(d)) != NULL) {
+        if (ent->d_name[0] < '0' || ent->d_name[0] > '9') continue;
+        bool all_digits = true;
+        for (const char *p = ent->d_name; *p; p++) {
+            if (*p < '0' || *p > '9') {
+                all_digits = false;
+                break;
+            }
+        }
+        if (!all_digits) continue;
+        char path[64];
+        snprintf(path, sizeof(path), "/proc/%s/cmdline", ent->d_name);
+        struct stat st_buf;
+        if (stat(path, &st_buf) != 0 || st_buf.st_uid != my_uid) continue;
+        FILE *f = fopen(path, "r");
+        if (!f) continue;
+        char buf[256];
+        size_t n = fread(buf, 1, sizeof(buf) - 1, f);
+        fclose(f);
+        if (n > 0) {
+            for (size_t i = 0; i < n; i++) {
+                if (buf[i] == '\0') buf[i] = ' ';
+            }
+            buf[n] = '\0';
+            if (strstr(buf, "WebKitWebProcess") != NULL) {
+                count++;
+            }
+        }
+    }
+    closedir(d);
+    return count;
+}
 
 typedef enum {
     LAYOUT_50_50 = 0,
@@ -54,6 +119,7 @@ typedef struct {
     guint status_timer_id;
     guint vte_defer_timer_id;
     bool vte_spawned;
+    bool lazy_vte;
 
     split_layout_t layout;
     split_layout_t last_split;
@@ -152,13 +218,79 @@ static const char *g_gemini_light_css =
     "  scrollbar-color: #30363d #0c0e12 !important;\n"
     "}\n";
 
+static const char *g_bench_user_js =
+    "(function(){\n"
+    "  if (window.__n210BenchInit) return;\n"
+    "  window.__n210BenchInit = true;\n"
+    "  function send(ev, extra) {\n"
+    "    try {\n"
+    "      var p = { event: ev, perf_ms: Math.round(performance.now() * 100) / 100 };\n"
+    "      if (extra) { for (var k in extra) p[k] = extra[k]; }\n"
+    "      window.webkit.messageHandlers.n210bench.postMessage(JSON.stringify(p));\n"
+    "    } catch (e) {}\n"
+    "  }\n"
+    "  if (document.readyState === 'interactive' || document.readyState === 'complete') {\n"
+    "    send('DCL');\n"
+    "  } else {\n"
+    "    document.addEventListener('DOMContentLoaded', function() { send('DCL'); }, { once: true });\n"
+    "  }\n"
+    "  try {\n"
+    "    var fcpSent = false;\n"
+    "    var po = new PerformanceObserver(function(list) {\n"
+    "      var entries = list.getEntries();\n"
+    "      for (var i = 0; i < entries.length; i++) {\n"
+    "        if (!fcpSent && entries[i].name === 'first-contentful-paint') {\n"
+    "          fcpSent = true;\n"
+    "          send('FCP', { startTime: Math.round(entries[i].startTime * 100) / 100 });\n"
+    "          po.disconnect();\n"
+    "          break;\n"
+    "        }\n"
+    "      }\n"
+    "    });\n"
+    "    po.observe({ type: 'paint', buffered: true });\n"
+    "  } catch (e) {}\n"
+    "  var inputSent = false;\n"
+    "  function checkInput() {\n"
+    "    if (inputSent) return true;\n"
+    "    var els = document.querySelectorAll('rich-textarea, [contenteditable=\"true\"]:not(.ql-clipboard), textarea');\n"
+    "    for (var i = 0; i < els.length; i++) {\n"
+    "      var el = els[i];\n"
+    "      var cs = window.getComputedStyle(el);\n"
+    "      if (cs.display === 'none' || cs.visibility === 'hidden' || cs.pointerEvents === 'none') continue;\n"
+    "      var r = el.getBoundingClientRect();\n"
+    "      if (r.width > 50 && r.height > 10) {\n"
+    "        inputSent = true;\n"
+    "        send('INPUT_READY', { tag: el.tagName, w: Math.round(r.width) });\n"
+    "        return true;\n"
+    "      }\n"
+    "    }\n"
+    "    return false;\n"
+    "  }\n"
+    "  function startInputWatch() {\n"
+    "    if (checkInput()) return;\n"
+    "    var target = document.documentElement || document.body;\n"
+    "    if (!target) return;\n"
+    "    var mo = new MutationObserver(function() {\n"
+    "      if (checkInput()) mo.disconnect();\n"
+    "    });\n"
+    "    mo.observe(target, { childList: true, subtree: true, attributes: true });\n"
+    "    var iv = setInterval(function() {\n"
+    "      if (checkInput()) { clearInterval(iv); mo.disconnect(); }\n"
+    "    }, 150);\n"
+    "    setTimeout(function() { clearInterval(iv); mo.disconnect(); }, 30000);\n"
+    "  }\n"
+    "  if (document.documentElement) startInputWatch();\n"
+    "  else document.addEventListener('DOMContentLoaded', startInputWatch, { once: true });\n"
+    "})();\n";
+
 typedef struct {
     WebKitUserContentFilterStore *store;
     WebKitUserContentManager *ucm;
+    char filter_id[64];
+    char *filter_json;
 } filter_ctx_t;
 
-static const char *g_fast_filter_json =
-    "["
+static const char *g_fast_filter_base_rules =
     "{\"trigger\":{\"url-filter\":\"^https?://([^/]+\\\\.)?google-analytics\\\\.com/\"},\"action\":{\"type\":\"block\"}},"
     "{\"trigger\":{\"url-filter\":\"^https?://analytics\\\\.google\\\\.com/\"},\"action\":{\"type\":\"block\"}},"
     "{\"trigger\":{\"url-filter\":\"^https?://([^/]+\\\\.)?googletagmanager\\\\.com/\"},\"action\":{\"type\":\"block\"}},"
@@ -177,8 +309,59 @@ static const char *g_fast_filter_json =
     "{\"trigger\":{\"url-filter\":\"^https?://fonts\\\\.gstatic\\\\.com/s/googlesans\"},\"action\":{\"type\":\"block\"}},"
     "{\"trigger\":{\"url-filter\":\"^https?://fonts\\\\.gstatic\\\\.com/s/roboto\"},\"action\":{\"type\":\"block\"}},"
     "{\"trigger\":{\"url-filter\":\"^https?://www\\\\.gstatic\\\\.com/og/\"},\"action\":{\"type\":\"block\"}},"
-    "{\"trigger\":{\"url-filter\":\"^https?://www\\\\.gstatic\\\\.com/gemini/spark/\"},\"action\":{\"type\":\"block\"}}"
-    "]";
+    "{\"trigger\":{\"url-filter\":\"^https?://www\\\\.gstatic\\\\.com/gemini/spark/\"},\"action\":{\"type\":\"block\"}}";
+
+static char *build_fast_filter_json(
+    bool fast_v4,
+    bool block_sparkle,
+    bool block_bscframe,
+    char *id_out,
+    size_t id_cap
+) {
+    GString *js = g_string_new("[");
+    g_string_append(js, g_fast_filter_base_rules);
+    if (block_sparkle) {
+        g_string_append(
+            js,
+            ",{\"trigger\":{\"url-filter\":\"^https?://www\\\\.gstatic\\\\.com/gemini/sparkle\"},\"action\":{\"type\":\"block\"}}"
+            ",{\"trigger\":{\"url-filter\":\"^https?://www\\\\.gstatic\\\\.com/.*gemini_sparkle\"},\"action\":{\"type\":\"block\"}}"
+            ",{\"trigger\":{\"url-filter\":\"^https?://www\\\\.gstatic\\\\.com/lamda/.*sparkle\"},\"action\":{\"type\":\"block\"}}"
+            ",{\"trigger\":{\"url-filter\":\"^https?://www\\\\.gstatic\\\\.com/.*sparkle.*\\\\.json\"},\"action\":{\"type\":\"block\"}}"
+            ",{\"trigger\":{\"url-filter\":\"^https?://www\\\\.gstatic\\\\.com/.*sparkle.*\\\\.lottie\"},\"action\":{\"type\":\"block\"}}"
+            ",{\"trigger\":{\"url-filter\":\"^https?://www\\\\.gstatic\\\\.com/.*sparkle.*\\\\.svg\"},\"action\":{\"type\":\"block\"}}"
+            ",{\"trigger\":{\"url-filter\":\"^https?://www\\\\.gstatic\\\\.com/.*sparkle.*\\\\.png\"},\"action\":{\"type\":\"block\"}}"
+            ",{\"trigger\":{\"url-filter\":\"^https?://www\\\\.gstatic\\\\.com/.*sparkle.*\\\\.webp\"},\"action\":{\"type\":\"block\"}}"
+        );
+    }
+    if (block_bscframe) {
+        g_string_append(
+            js,
+            ",{\"trigger\":{\"url-filter\":\"^https?://gemini\\\\.google\\\\.com/_/bscframe\"},\"action\":{\"type\":\"block\"}}"
+        );
+    }
+    if (fast_v4) {
+        g_string_append(
+            js,
+            ",{\"trigger\":{\"url-filter\":\"^https?://gemini\\\\.google\\\\.com/gen_204\"},\"action\":{\"type\":\"block\"}}"
+            ",{\"trigger\":{\"url-filter\":\"^https?://www\\\\.google\\\\.com/gen_204\"},\"action\":{\"type\":\"block\"}}"
+            ",{\"trigger\":{\"url-filter\":\"^https?://gemini\\\\.google\\\\.com/client_204\"},\"action\":{\"type\":\"block\"}}"
+            ",{\"trigger\":{\"url-filter\":\"^https?://gemini\\\\.google\\\\.com/_/BardChatUi/jserror\"},\"action\":{\"type\":\"block\"}}"
+        );
+    }
+    g_string_append_c(js, ']');
+
+    if (fast_v4 && block_sparkle && block_bscframe) {
+        snprintf(id_out, id_cap, "n210_fast_v4");
+    } else if (!fast_v4 && !block_sparkle && !block_bscframe) {
+        snprintf(id_out, id_cap, "n210_fast_v3");
+    } else {
+        snprintf(id_out, id_cap, "n210_fast_%s%s%s",
+                 fast_v4 ? "v4" : "v3",
+                 block_sparkle ? "_sp" : "",
+                 block_bscframe ? "_bs" : "");
+    }
+    return g_string_free(js, FALSE);
+}
 
 static void on_filter_saved(GObject *src, GAsyncResult *res, gpointer data) {
     filter_ctx_t *ctx = (filter_ctx_t *)data;
@@ -186,12 +369,20 @@ static void on_filter_saved(GObject *src, GAsyncResult *res, gpointer data) {
     WebKitUserContentFilter *filter = webkit_user_content_filter_store_save_finish(
         WEBKIT_USER_CONTENT_FILTER_STORE(src), res, &err
     );
+    int loaded = 0;
     if (filter) {
         webkit_user_content_manager_add_filter(ctx->ucm, filter);
         webkit_user_content_filter_unref(filter);
+        loaded = 1;
     } else if (err) {
         g_clear_error(&err);
     }
+    g_filter_done = TRUE;
+    if (g_bench) {
+        fprintf(stderr, "[N210_BENCH] T_filter_ready=%.2fms cached=0 loaded=%d id=%s\n",
+                bench_ms(), loaded, ctx->filter_id);
+    }
+    g_free(ctx->filter_json);
     g_object_unref(ctx->store);
     g_object_unref(ctx->ucm);
     g_free(ctx);
@@ -206,19 +397,56 @@ static void on_filter_loaded(GObject *src, GAsyncResult *res, gpointer data) {
     if (filter) {
         webkit_user_content_manager_add_filter(ctx->ucm, filter);
         webkit_user_content_filter_unref(filter);
+        g_filter_done = TRUE;
+        if (g_bench) {
+            fprintf(stderr, "[N210_BENCH] T_filter_ready=%.2fms cached=1 loaded=1 id=%s\n",
+                    bench_ms(), ctx->filter_id);
+        }
+        g_free(ctx->filter_json);
         g_object_unref(ctx->store);
         g_object_unref(ctx->ucm);
         g_free(ctx);
         return;
     }
     g_clear_error(&err);
-    GBytes *bytes = g_bytes_new_static(g_fast_filter_json, strlen(g_fast_filter_json));
-    webkit_user_content_filter_store_save(ctx->store, "n210_fast_v3", bytes, NULL, on_filter_saved, ctx);
+    GBytes *bytes = g_bytes_new_take(ctx->filter_json, strlen(ctx->filter_json));
+    ctx->filter_json = NULL;
+    webkit_user_content_filter_store_save(ctx->store, ctx->filter_id, bytes, NULL, on_filter_saved, ctx);
     g_bytes_unref(bytes);
 }
 
-static void disable_heavy_webkit_features(WebKitSettings *wset) {
-    static const char *const k_disable[] = {
+static gboolean on_filter_wait_timeout(gpointer data) {
+    gboolean *timed_out = (gboolean *)data;
+    *timed_out = TRUE;
+    return G_SOURCE_REMOVE;
+}
+
+static void on_bench_script_message(
+    WebKitUserContentManager *ucm,
+    WebKitJavascriptResult *js_res,
+    gpointer data
+) {
+    (void)ucm;
+    (void)data;
+    if (!g_bench || !js_res) return;
+    JSCValue *val = webkit_javascript_result_get_js_value(js_res);
+    if (!val) return;
+    gchar *msg = jsc_value_to_string(val);
+    if (msg) {
+        fprintf(stderr, "[N210_BENCH] T_js=%.2fms %s\n", bench_ms(), msg);
+        g_free(msg);
+    }
+}
+
+static bool match_str_list(const char *id, const char *const *list) {
+    for (int i = 0; list[i]; i++) {
+        if (strcmp(id, list[i]) == 0) return true;
+    }
+    return false;
+}
+
+static void disable_heavy_webkit_features(WebKitSettings *wset, bool no_coop, bool safe_features) {
+    static const char *const k_disable_base[] = {
         "GStreamer",
         "ProcessSwapOnCrossSiteNavigation",
         "PreferPageRenderingUpdatesNear60FPS",
@@ -235,6 +463,31 @@ static void disable_heavy_webkit_features(WebKitSettings *wset) {
         "SpeechSynthesisAPI",
         NULL
     };
+    static const char *const k_disable_coop[] = {
+        "CrossOriginOpenerPolicy",
+        "CrossOriginEmbedderPolicy",
+        NULL
+    };
+    static const char *const k_disable_safe[] = {
+        "Gamepads",
+        "GeolocationAPI",
+        "Notifications",
+        "NotificationEvent",
+        "XSLT",
+        "SafeBrowsing",
+        "PDFJSViewer",
+        "CrossDocumentViewTransitions",
+        "ScreenWakeLockAPI",
+        "PrivateClickMeasurement",
+        "PrivateTokenUsageByThirdParty",
+        "SKAttribution",
+        "ServiceWorkerNavigationPreload",
+        "ScrollToTextFragment",
+        "ScrollToTextFragmentGeneration",
+        "ScrollToTextFragmentIndicator",
+        "ScrollToTextFragmentMarking",
+        NULL
+    };
     WebKitFeatureList *fl = webkit_settings_get_all_features();
     if (!fl) return;
     gsize n = webkit_feature_list_get_length(fl);
@@ -242,11 +495,10 @@ static void disable_heavy_webkit_features(WebKitSettings *wset) {
         WebKitFeature *f = webkit_feature_list_get(fl, i);
         const char *id = webkit_feature_get_identifier(f);
         if (!id) continue;
-        for (int j = 0; k_disable[j]; j++) {
-            if (strcmp(id, k_disable[j]) == 0) {
-                webkit_settings_set_feature_enabled(wset, f, FALSE);
-                break;
-            }
+        if (match_str_list(id, k_disable_base) ||
+            (no_coop && match_str_list(id, k_disable_coop)) ||
+            (safe_features && match_str_list(id, k_disable_safe))) {
+            webkit_settings_set_feature_enabled(wset, f, FALSE);
         }
     }
     webkit_feature_list_unref(fl);
@@ -704,6 +956,7 @@ static void on_vte_menu_clear(GtkMenuItem *mi, gpointer data) {
 static gboolean on_vte_button_press(GtkWidget *w, GdkEventButton *ev, gpointer data) {
     (void)w;
     app_state_t *st = (app_state_t *)data;
+    ensure_vte_spawned(st);
     if (st->focus_left) {
         st->focus_left = false;
         update_header_styles(st);
@@ -733,7 +986,21 @@ static gboolean on_vte_button_press(GtkWidget *w, GdkEventButton *ev, gpointer d
 
 static void on_webview_load_changed(WebKitWebView *wv, WebKitLoadEvent ev, gpointer data) {
     app_state_t *st = (app_state_t *)data;
-    if (ev == WEBKIT_LOAD_COMMITTED) {
+    if (g_bench) {
+        if (ev == WEBKIT_LOAD_STARTED) {
+            fprintf(stderr, "[N210_BENCH] T_load_started=%.2fms web_procs=%d\n",
+                    bench_ms(), count_webkit_web_processes());
+        } else if (ev == WEBKIT_LOAD_COMMITTED) {
+            fprintf(stderr, "[N210_BENCH] T_load_committed=%.2fms web_procs=%d\n",
+                    bench_ms(), count_webkit_web_processes());
+        } else if (ev == WEBKIT_LOAD_FINISHED) {
+            fprintf(stderr, "[N210_BENCH] T_load_finished=%.2fms web_procs=%d\n",
+                    bench_ms(), count_webkit_web_processes());
+        }
+    }
+    if (!st->lazy_vte && ev == WEBKIT_LOAD_COMMITTED) {
+        ensure_vte_spawned(st);
+    } else if (st->lazy_vte && ev == WEBKIT_LOAD_FINISHED) {
         ensure_vte_spawned(st);
     }
     if (st->status_lbl && !st->status_timer_id) {
@@ -986,11 +1253,18 @@ static void resolve_default_data_dir(char *out, size_t cap) {
 }
 
 int main(int argc, char **argv) {
+    clock_gettime(CLOCK_MONOTONIC, &g_t0);
+    g_bench = env_flag("N210_BENCH", false);
+    if (g_bench) {
+        fprintf(stderr, "[N210_BENCH] T_main_enter=0.00ms\n");
+    }
+
     app_state_t st;
     memset(&st, 0, sizeof(st));
     st.layout = LAYOUT_50_50;
     st.last_split = LAYOUT_50_50;
     st.focus_left = true;
+    st.lazy_vte = env_flag("N210_LAZY_VTE", true);
     st.zoom_level = 0.90;
     st.term_font_size = 9;
     snprintf(st.home_url, sizeof(st.home_url), "%s", "https://gemini.google.com/app?hl=uk");
@@ -1037,6 +1311,13 @@ int main(int argc, char **argv) {
     if (st.layout == LAYOUT_FULL_TERM) st.focus_left = false;
 
     /* Atom N450 / Pineview i915 software rasterizer & low-RAM defaults */
+    setenv("GDK_BACKEND", "x11", 0);
+    setenv("GIO_USE_VFS", "local", 0);
+    setenv("GSETTINGS_BACKEND", "memory", 0);
+    setenv("WEBKIT_SKIA_CPU_PAINTING_THREADS", "1", 0);
+    setenv("JSC_useFTLJIT", "false", 0);
+    setenv("JSC_useConcurrentJIT", "false", 0);
+    setenv("JSC_useConcurrentGC", "false", 0);
     setenv("WEBKIT_DISABLE_COMPOSITING_MODE", "1", 0);
     setenv("WEBKIT_DISABLE_DMABUF_RENDERER", "1", 0);
     setenv("MALLOC_ARENA_MAX", "2", 0);
@@ -1045,6 +1326,16 @@ int main(int argc, char **argv) {
     setenv("G_ENABLE_DIAGNOSTIC", "0", 0);
 
     gtk_init(&argc, &argv);
+    if (g_bench) {
+        fprintf(stderr, "[N210_BENCH] T_gtk_init=%.2fms\n", bench_ms());
+    }
+
+    bool opt_no_coop = env_flag("N210_NO_COOP", true);
+    bool opt_filter_fix = env_flag("N210_FILTER_FIX", true);
+    bool opt_wk_safe = env_flag("N210_WK_FEATURES_SAFE", true);
+    bool opt_fast_v4 = env_flag("N210_FAST_V4", true);
+    bool opt_block_sparkle = env_flag("N210_BLOCK_SPARKLE", opt_fast_v4);
+    bool opt_block_bscframe = env_flag("N210_BLOCK_BSCFRAME", opt_fast_v4);
 
     /* Force dark theme so Gemini loads cleanly in dark mode matching VTE */
     GtkSettings *gtk_st = gtk_settings_get_default();
@@ -1061,6 +1352,44 @@ int main(int argc, char **argv) {
     mkdir_p(data_sub);
     mkdir_p(cache_sub);
     mkdir_p(filters_sub);
+
+    const char *allow_gemini[] = { "https://gemini.google.com/*", NULL };
+    WebKitUserContentManager *ucm = webkit_user_content_manager_new();
+    WebKitUserStyleSheet *sheet = webkit_user_style_sheet_new(
+        g_gemini_light_css,
+        WEBKIT_USER_CONTENT_INJECT_ALL_FRAMES,
+        WEBKIT_USER_STYLE_LEVEL_USER,
+        allow_gemini,
+        NULL
+    );
+    webkit_user_content_manager_add_style_sheet(ucm, sheet);
+    webkit_user_style_sheet_unref(sheet);
+
+    if (g_bench) {
+        g_signal_connect(ucm, "script-message-received::n210bench",
+                         G_CALLBACK(on_bench_script_message), &st);
+        webkit_user_content_manager_register_script_message_handler(ucm, "n210bench");
+        WebKitUserScript *bscript = webkit_user_script_new(
+            g_bench_user_js,
+            WEBKIT_USER_CONTENT_INJECT_TOP_FRAME,
+            WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START,
+            NULL,
+            NULL
+        );
+        webkit_user_content_manager_add_script(ucm, bscript);
+        webkit_user_script_unref(bscript);
+    }
+
+    WebKitUserContentFilterStore *fstore = webkit_user_content_filter_store_new(filters_sub);
+    filter_ctx_t *fctx = g_new0(filter_ctx_t, 1);
+    fctx->store = fstore;
+    fctx->ucm = g_object_ref(ucm);
+    fctx->filter_json = build_fast_filter_json(
+        opt_fast_v4, opt_block_sparkle, opt_block_bscframe, fctx->filter_id, sizeof(fctx->filter_id)
+    );
+    if (opt_filter_fix) {
+        webkit_user_content_filter_store_load(fstore, fctx->filter_id, NULL, on_filter_loaded, fctx);
+    }
 
     /* Keep WebKitWebProcess within 2 GiB Atom N450 RAM budget */
     WebKitMemoryPressureSettings *mps = webkit_memory_pressure_settings_new();
@@ -1104,23 +1433,9 @@ int main(int argc, char **argv) {
         );
     }
 
-    const char *allow_gemini[] = { "https://gemini.google.com/*", NULL };
-    WebKitUserContentManager *ucm = webkit_user_content_manager_new();
-    WebKitUserStyleSheet *sheet = webkit_user_style_sheet_new(
-        g_gemini_light_css,
-        WEBKIT_USER_CONTENT_INJECT_ALL_FRAMES,
-        WEBKIT_USER_STYLE_LEVEL_USER,
-        allow_gemini,
-        NULL
-    );
-    webkit_user_content_manager_add_style_sheet(ucm, sheet);
-    webkit_user_style_sheet_unref(sheet);
-
-    WebKitUserContentFilterStore *fstore = webkit_user_content_filter_store_new(filters_sub);
-    filter_ctx_t *fctx = g_new0(filter_ctx_t, 1);
-    fctx->store = fstore;
-    fctx->ucm = g_object_ref(ucm);
-    webkit_user_content_filter_store_load(fstore, "n210_fast_v3", NULL, on_filter_loaded, fctx);
+    if (!opt_filter_fix) {
+        webkit_user_content_filter_store_load(fstore, fctx->filter_id, NULL, on_filter_loaded, fctx);
+    }
 
     WebKitSettings *wset = webkit_settings_new();
     webkit_settings_set_hardware_acceleration_policy(wset, WEBKIT_HARDWARE_ACCELERATION_POLICY_NEVER);
@@ -1147,7 +1462,7 @@ int main(int argc, char **argv) {
     webkit_settings_set_user_agent(
         wset, "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
     );
-    disable_heavy_webkit_features(wset);
+    disable_heavy_webkit_features(wset, opt_no_coop, opt_wk_safe);
 
     st.webview = WEBKIT_WEB_VIEW(g_object_new(
         WEBKIT_TYPE_WEB_VIEW,
@@ -1164,6 +1479,22 @@ int main(int argc, char **argv) {
     g_signal_connect(st.webview, "load-changed", G_CALLBACK(on_webview_load_changed), &st);
     g_signal_connect(st.webview, "load-failed", G_CALLBACK(on_webview_load_failed), &st);
     g_signal_connect(st.webview, "create", G_CALLBACK(on_webview_create), &st);
+
+    if (opt_filter_fix && !g_filter_done) {
+        gboolean timed_out = FALSE;
+        guint wait_tid = g_timeout_add(500, on_filter_wait_timeout, &timed_out);
+        while (!g_filter_done && !timed_out) {
+            g_main_context_iteration(NULL, TRUE);
+        }
+        if (!timed_out) {
+            g_source_remove(wait_tid);
+        }
+    }
+
+    if (g_bench) {
+        fprintf(stderr, "[N210_BENCH] T_load_uri=%.2fms filter_done=%d\n",
+                bench_ms(), g_filter_done ? 1 : 0);
+    }
 
     /* Kick off WebKit process spawn & TLS/HTML fetch while GTK UI & VTE build */
     webkit_web_view_load_uri(st.webview, st.home_url);
@@ -1201,7 +1532,6 @@ int main(int argc, char **argv) {
     G_GNUC_BEGIN_IGNORE_DEPRECATIONS
     gtk_window_set_wmclass(GTK_WINDOW(st.win), "N210Gemini", "N210Gemini");
     G_GNUC_END_IGNORE_DEPRECATIONS
-    gtk_window_set_default_icon_name("n210-gemini");
     const char *icon_paths[] = {
         "/usr/share/pixmaps/n210-gemini.png",
         "/usr/local/share/pixmaps/n210-gemini.png",
@@ -1210,11 +1540,16 @@ int main(int argc, char **argv) {
         "packaging/n210-gemini.png",
         NULL
     };
+    bool icon_loaded = false;
     for (int i = 0; icon_paths[i]; i++) {
         if (access(icon_paths[i], R_OK) == 0 &&
             gtk_window_set_icon_from_file(GTK_WINDOW(st.win), icon_paths[i], NULL)) {
+            icon_loaded = true;
             break;
         }
+    }
+    if (!icon_loaded) {
+        gtk_window_set_default_icon_name("n210-gemini");
     }
     gtk_window_set_default_size(GTK_WINDOW(st.win), st.req_w, st.req_h);
     gtk_window_move(GTK_WINDOW(st.win), 0, 0);
@@ -1356,14 +1691,18 @@ int main(int argc, char **argv) {
     gtk_paned_pack1(GTK_PANED(st.paned), st.left_wrap, TRUE, FALSE);
     gtk_paned_pack2(GTK_PANED(st.paned), st.right_wrap, TRUE, FALSE);
 
+    while (g_main_context_pending(NULL)) {
+        g_main_context_iteration(NULL, FALSE);
+    }
     gtk_widget_show_all(st.win);
     apply_layout(&st);
 
-    /* Let WebKit use 100% of single-core Atom N450 + HDD until page commits (max 900 ms) */
+    /* Let WebKit use 100% of single-core Atom N450 + HDD until page finishes (max 4500 ms) */
     if (st.layout == LAYOUT_FULL_TERM) {
         ensure_vte_spawned(&st);
     } else {
-        st.vte_defer_timer_id = g_timeout_add(900, on_deferred_vte_timeout, &st);
+        guint defer_ms = st.lazy_vte ? 4500 : 900;
+        st.vte_defer_timer_id = g_timeout_add(defer_ms, on_deferred_vte_timeout, &st);
     }
 
     focus_active_pane(&st);

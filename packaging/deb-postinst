@@ -23,7 +23,7 @@ for d in /home/*/.local/share/applications/n210-gemini.desktop /root/.local/shar
     fi
 done
 
-# Stop any stale tmux sessions from earlier versions so next launch uses v1.8.0
+# Stop any stale tmux sessions from earlier versions so next launch uses v1.9.0
 for sock in /tmp/tmux-*/n210-gemini; do
     if [ -S "$sock" ] && command -v tmux >/dev/null 2>&1; then
         tmux -S "$sock" kill-server >/dev/null 2>&1 || true

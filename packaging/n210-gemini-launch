@@ -7,7 +7,7 @@ if [ -n "${HOME:-}" ]; then
 fi
 export PATH
 
-N210_VERSION="1.8.0"
+N210_VERSION="1.9.0"
 SELF="$0"
 TMUX_SOCKET="${N210_TMUX_SOCKET:-n210-gemini}"
 SESSION_NAME="${N210_SESSION_NAME:-n210}"
@@ -573,7 +573,13 @@ run_web_split() {
         exit 1
     fi
 
-    detect_workarea
+    if [ "${N210_CLEAN_LAUNCH:-1}" = "0" ]; then
+        detect_workarea
+        set -- -w "$WORK_W" -H "$WORK_H"
+    else
+        set --
+    fi
+
     FONT_OPT="DejaVu Sans Mono"
     FONT_SZ="9"
     if [ -e /usr/share/fonts/X11/misc/ter-u12n.pcf.gz ] || [ -e /usr/share/fonts/truetype/terminus/TerminusTTF.ttf ]; then
@@ -582,16 +588,22 @@ run_web_split() {
     fi
     USER_SHELL="${SHELL:-/bin/bash}"
 
-    export WEBKIT_DISABLE_COMPOSITING_MODE=1
-    export WEBKIT_DISABLE_DMABUF_RENDERER=1
-    export MALLOC_ARENA_MAX=2
-    export NO_AT_BRIDGE=1
-    export GTK_A11Y=none
-    export G_ENABLE_DIAGNOSTIC=0
+    export GDK_BACKEND="${GDK_BACKEND:-x11}"
+    export GIO_USE_VFS="${GIO_USE_VFS:-local}"
+    export GSETTINGS_BACKEND="${GSETTINGS_BACKEND:-memory}"
+    export WEBKIT_SKIA_CPU_PAINTING_THREADS="${WEBKIT_SKIA_CPU_PAINTING_THREADS:-1}"
+    export JSC_useFTLJIT="${JSC_useFTLJIT:-false}"
+    export JSC_useConcurrentJIT="${JSC_useConcurrentJIT:-false}"
+    export JSC_useConcurrentGC="${JSC_useConcurrentGC:-false}"
+    export WEBKIT_DISABLE_COMPOSITING_MODE="${WEBKIT_DISABLE_COMPOSITING_MODE:-1}"
+    export WEBKIT_DISABLE_DMABUF_RENDERER="${WEBKIT_DISABLE_DMABUF_RENDERER:-1}"
+    export MALLOC_ARENA_MAX="${MALLOC_ARENA_MAX:-2}"
+    export NO_AT_BRIDGE="${NO_AT_BRIDGE:-1}"
+    export GTK_A11Y="${GTK_A11Y:-none}"
+    export G_ENABLE_DIAGNOSTIC="${G_ENABLE_DIAGNOSTIC:-0}"
 
     exec "$HOST_BIN" \
-        -w "$WORK_W" \
-        -H "$WORK_H" \
+        "$@" \
         -l "$OPT_LAYOUT" \
         -u "$WEB_URL" \
         -d "$WEBKIT_DIR" \

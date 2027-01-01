@@ -42,10 +42,10 @@ $(TARGET): $(APP_OBJS)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
 
 $(HOST_TARGET): $(HOST_OBJS)
-	$(CC) -std=c11 -Os -flto -pipe -Wall -Wextra -Werror $(ARCH_FLAGS) $(X11_CFLAGS) -Isrc -o $@ $^ -flto $(X11_LIBS)
+	$(CC) -std=c11 -O2 -flto -pipe -Wall -Wextra -Werror $(ARCH_FLAGS) $(X11_CFLAGS) -Isrc -o $@ $^ -flto $(X11_LIBS)
 
 src/host_app.o: src/host_app.c src/config.h
-	$(CC) -std=c11 -Os -flto -pipe -Wall -Wextra -Werror $(ARCH_FLAGS) $(X11_CFLAGS) -Isrc -c -o $@ $<
+	$(CC) -std=c11 -O2 -flto -pipe -Wall -Wextra -Werror $(ARCH_FLAGS) $(X11_CFLAGS) -Isrc -c -o $@ $<
 
 src/%.o: src/%.c
 	$(CC) $(CFLAGS) -c -o $@ $<
