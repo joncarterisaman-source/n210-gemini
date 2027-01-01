@@ -9,7 +9,7 @@ export PATH
 
 SELF_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 
-N210_VERSION="1.1.2"
+N210_VERSION="1.2.0"
 FORCE_LOGIN=0
 FORCE_LOGOUT=0
 NO_BROWSER=0
@@ -25,7 +25,6 @@ print_help() {
   --logout               Вийти з акаунту Google (agy logout)
   --no-browser           Вхід за посиланням без браузера
   --model <id>           Модель Gemini (за замовч. gemini-helium)
-  --api-fallback <cmd>   Команда/шлях для режиму з API-ключем
   -v, --version          Показати версію
   -h, --help             Показати цю довідку
 EOF
@@ -92,51 +91,49 @@ clear_screen() {
     clear 2>/dev/null || printf '\033[H\033[2J'
 }
 
-resolve_api_fallback() {
-    if [ -n "$API_FALLBACK" ]; then
-        if [ -x "$API_FALLBACK" ]; then
-            printf '%s\n' "$API_FALLBACK"
-            return 0
-        fi
-        if command -v "$API_FALLBACK" >/dev/null 2>&1; then
-            command -v "$API_FALLBACK"
-            return 0
-        fi
+cpu_supports_agy() {
+    if [ "${N210_FORCE_NO_PCLMUL:-0}" = "1" ]; then
+        return 1
     fi
+    if [ "${N210_FORCE_CPU_AGY:-0}" = "1" ]; then
+        return 0
+    fi
+    if [ -r /proc/cpuinfo ]; then
+        if grep -qiE '^flags[[:space:]]*:.*\bpclmulqdq\b' /proc/cpuinfo 2>/dev/null; then
+            return 0
+        fi
+        return 1
+    fi
+    return 0
+}
 
+resolve_launcher() {
     for cand in \
-        "$SELF_DIR/n210-gemini" \
-        "/usr/local/bin/n210-gemini" \
-        "/usr/bin/n210-gemini" \
-        "$SELF_DIR/../n210-gemini"
+        "$SELF_DIR/n210-gemini-launch" \
+        "/usr/local/bin/n210-gemini-launch" \
+        "/usr/bin/n210-gemini-launch"
     do
         if [ -x "$cand" ]; then
             printf '%s\n' "$cand"
             return 0
         fi
     done
-
-    if command -v n210-gemini >/dev/null 2>&1; then
-        command -v n210-gemini
+    if command -v n210-gemini-launch >/dev/null 2>&1; then
+        command -v n210-gemini-launch
         return 0
     fi
     return 1
 }
 
-has_api_fallback() {
-    resolve_api_fallback >/dev/null 2>&1
-}
-
-launch_api_fallback() {
-    if fb=$(resolve_api_fallback); then
+launch_web_split() {
+    if lb=$(resolve_launcher); then
         clear_screen
-        if [ -n "$MODEL" ]; then
-            exec "$fb" --api --model "$MODEL"
-        else
-            exec "$fb" --api
-        fi
+        printf 'Відкриваю Google Gemini (gemini.google.com) + Термінал 50/50...\n'
+        unset TMUX || true
+        "$lb" --web || true
+        exit 0
     fi
-    echo "Помилка: n210-gemini для API-режиму не знайдено." >&2
+    echo "Помилка: n210-gemini-launch не знайдено." >&2
     exit 1
 }
 
@@ -150,8 +147,8 @@ launch_agy() {
         fi
         printf '\nПомилка: agy завершився з кодом %s.\n\n' "$rc"
         printf '  [Enter] Повторити\n'
-        if has_api_fallback; then
-            printf '  [3]     API-ключ\n'
+        if [ -n "${DISPLAY:-}" ]; then
+            printf '  [w]     Відкрити gemini.google.com у браузері (50/50)\n'
         fi
         printf '  [q]     Вийти\n\n'
         printf 'Ваш вибір [Enter]: '
@@ -161,9 +158,9 @@ launch_agy() {
                 ""|1)
                     break
                     ;;
-                3)
-                    if has_api_fallback; then
-                        launch_api_fallback
+                w|W)
+                    if [ -n "${DISPLAY:-}" ]; then
+                        launch_web_split
                     fi
                     printf 'Ваш вибір [Enter]: '
                     ;;
@@ -210,14 +207,14 @@ install_agy_prompt() {
     while ! command -v agy >/dev/null 2>&1; do
         clear_screen
         printf '==========================================================\n'
-        printf '  N210 Gemini — Вхід через Google\n'
+        printf '  N210 Gemini v%s — Вхід через Google\n' "$N210_VERSION"
         printf '==========================================================\n\n'
         printf '  Не знайдено Google Antigravity CLI (agy).\n'
-        printf '  Він потрібен для входу без API-ключа.\n\n'
+        printf '  Він потрібен для термінального входу через Google.\n\n'
         printf '  [Enter] Встановити офіційний Google Antigravity CLI\n'
         printf '          (agy)\n'
-        if has_api_fallback; then
-            printf '  [3]     Перейти в легкий режим з API-ключем\n'
+        if [ -n "${DISPLAY:-}" ]; then
+            printf '  [w]     Відкрити gemini.google.com у браузері (50/50)\n'
         fi
         printf '  [q]     Вийти\n\n'
         printf 'Вибір [Enter]: '
@@ -252,9 +249,9 @@ install_agy_prompt() {
                 printf 'Натисніть Enter для повернення...'
                 IFS= read -r _ || exit 0
                 ;;
-            3)
-                if has_api_fallback; then
-                    launch_api_fallback
+            w|W)
+                if [ -n "${DISPLAY:-}" ]; then
+                    launch_web_split
                 fi
                 ;;
             q|Q)
@@ -265,6 +262,27 @@ install_agy_prompt() {
         esac
     done
 }
+
+if ! cpu_supports_agy; then
+    if [ "$FORCE_LOGOUT" -eq 1 ]; then
+        rm -rf "${XDG_CONFIG_HOME:-$HOME/.config}/n210-gemini/firefox-profile" \
+               "${XDG_CONFIG_HOME:-$HOME/.config}/n210-gemini/chromium-profile" 2>/dev/null || true
+        exit 0
+    fi
+    if [ -n "${DISPLAY:-}" ]; then
+        launch_web_split
+    fi
+    clear_screen
+    printf '==========================================================\n'
+    printf '  N210 Gemini v%s — Вхід через Google\n' "$N210_VERSION"
+    printf '==========================================================\n\n'
+    printf '  Процесор (Intel Atom N450 без pclmulqdq) не підтримує agy.\n'
+    printf '  Для входу через Google-пошту без API-ключа запустіть\n'
+    printf '  n210-gemini-launch у графічному режимі IceWM (X11).\n\n'
+    printf '  Натисніть Enter для виходу...'
+    IFS= read -r _ || true
+    exit 1
+fi
 
 if ! command -v agy >/dev/null 2>&1; then
     install_agy_prompt
@@ -300,13 +318,13 @@ while true; do
     printf '==========================================================\n'
     printf '  N210 Gemini v%s — Вхід через Google\n' "$N210_VERSION"
     printf '==========================================================\n\n'
-    printf '  Оберіть спосіб входу (API-ключ не потрібен):\n\n'
+    printf '  Увійдіть через обліковий запис Google:\n\n'
     printf '  [Enter / 1] Увійти через Google у браузері\n'
     printf '              (пошта + пароль)\n'
     printf '  [2]         Вхід за посиланням\n'
     printf '              (якщо браузер не відкрився)\n'
-    if has_api_fallback; then
-        printf '  [3]         Режим з API-ключем (6 МБ RAM)\n'
+    if [ -n "${DISPLAY:-}" ]; then
+        printf '  [w]         Веб-чат gemini.google.com + Термінал 50/50\n'
     fi
     printf '  [q]         Вийти\n\n'
     printf '  Підказка: F12 — перемкнути фокус Чат <-> Термінал\n\n'
@@ -323,9 +341,9 @@ while true; do
                 launch_agy
             fi
             ;;
-        3)
-            if has_api_fallback; then
-                launch_api_fallback
+        w|W)
+            if [ -n "${DISPLAY:-}" ]; then
+                launch_web_split
             fi
             ;;
         q|Q)

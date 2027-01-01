@@ -129,7 +129,7 @@ int main(int argc, char **argv) {
     config_load_api_key(&cfg, key_err, sizeof(key_err));
 
     if (!explicit_api && !key_file_arg && cfg.api_key[0] == '\0' &&
-        getenv("N210_TERM_PANE") == NULL && getenv("N210_NO_LAUNCH_HANDOFF") == NULL) {
+        getenv("N210_NO_LAUNCH_HANDOFF") == NULL) {
         char *launch_argv[4];
         int li = 0;
         launch_argv[li++] = "n210-gemini-launch";
@@ -138,6 +138,7 @@ int main(int argc, char **argv) {
             launch_argv[li++] = (char *)model_arg;
         }
         launch_argv[li] = NULL;
+        unsetenv("N210_TERM_PANE");
         execvp("n210-gemini-launch", launch_argv);
         execv("/usr/local/bin/n210-gemini-launch", launch_argv);
         execv("/usr/bin/n210-gemini-launch", launch_argv);

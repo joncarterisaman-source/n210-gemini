@@ -12,31 +12,41 @@ do
 done
 [ -d /usr/local/share/n210-gemini ] && rm -rf /usr/local/share/n210-gemini || true
 
-# Fix or remove stale user .desktop files pointing to /usr/local/bin/n210-gemini-launch
+# Remove stale user .desktop files pointing to /usr/local/bin/n210-gemini*
 for d in /home/*/.local/share/applications/n210-gemini.desktop /root/.local/share/applications/n210-gemini.desktop; do
-    if [ -f "$d" ] && grep -q '/usr/local/bin/n210-gemini-launch' "$d" 2>/dev/null; then
+    if [ -f "$d" ] && grep -q '/usr/local/bin/n210-gemini' "$d" 2>/dev/null; then
         rm -f "$d" || true
     fi
 done
 
-# Stop any stale tmux sessions from earlier versions so next launch uses v1.1.2
+# Stop any stale tmux sessions from earlier versions so next launch uses v1.2.0
 for sock in /tmp/tmux-*/n210-gemini; do
     if [ -S "$sock" ] && command -v tmux >/dev/null 2>&1; then
         tmux -S "$sock" kill-server >/dev/null 2>&1 || true
     fi
 done
 
-# Add IceWM winoptions for borderless 1024x574 layout if SUDO_USER is present
+# Refresh IceWM winoptions for 50/50 layout if SUDO_USER is present
 if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ] && [ -f /usr/share/n210-gemini/icewm-winoptions.snippet ]; then
     target_home=$(getent passwd "$SUDO_USER" 2>/dev/null | cut -d: -f6 || true)
     if [ -n "$target_home" ] && [ -d "$target_home" ]; then
         icewm_dir="$target_home/.icewm"
         winopts="$icewm_dir/winoptions"
-        if [ ! -f "$winopts" ] || ! grep -q "N210Gemini.N210Gemini.dTitleBar" "$winopts" 2>/dev/null; then
+        if [ ! -f "$winopts" ] || ! grep -q "N210GeminiWeb\.N210GeminiWeb\.geometry" "$winopts" 2>/dev/null; then
             mkdir -p "$icewm_dir"
+            if [ -f "$winopts" ]; then
+                tmp_w=$(mktemp "${TMPDIR:-/tmp}/n210_winopts.XXXXXX" 2>/dev/null || true)
+                if [ -n "$tmp_w" ]; then
+                    grep -vE 'N210Gemini|stterm\.N210Gemini|# N210 Gemini|# 50/50 split for Google Web' "$winopts" > "$tmp_w" || true
+                    mv "$tmp_w" "$winopts"
+                fi
+            fi
             printf '\n' >> "$winopts"
             cat /usr/share/n210-gemini/icewm-winoptions.snippet >> "$winopts"
             chown -R "$SUDO_USER:$(id -gn "$SUDO_USER" 2>/dev/null || echo "$SUDO_USER")" "$icewm_dir" 2>/dev/null || true
+            if command -v pkill >/dev/null 2>&1; then
+                pkill -HUP -u "$SUDO_USER" -x icewm >/dev/null 2>&1 || true
+            fi
         fi
     fi
 fi

@@ -110,11 +110,11 @@ fix_owner() {
     fi
 }
 
-echo "=== Встановлення n210-gemini v1.1.0 (Samsung N210 / antiX-26.1 / Debian 13) ==="
+echo "=== Встановлення n210-gemini v1.2.0 (Samsung N210 / antiX-26.1 / Debian 13) ==="
 
 # 1. Check / install dependencies
 if [ "$SKIP_DEPS" -eq 0 ] && command -v apt-get >/dev/null 2>&1; then
-    PKGS="tmux libncurses-dev libcurl4-openssl-dev xterm make gcc pkg-config curl ca-certificates"
+    PKGS="tmux libncurses-dev libcurl4-openssl-dev xterm make gcc pkg-config curl ca-certificates wmctrl x11-utils"
     MISSING=""
     for pkg in $PKGS; do
         if ! dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q "install ok installed"; then
@@ -166,9 +166,11 @@ else
     run_root make PREFIX="$PREFIX" install
 fi
 
-# 4. Install official Google Antigravity CLI (agy) for TARGET_USER (unless --skip-agy)
+# 4. Install Google Antigravity CLI (agy) ONLY if CPU supports pclmulqdq
 if [ "$SKIP_AGY" -eq 0 ]; then
-    if PATH="${TARGET_HOME}/.local/bin:/usr/local/bin:$PATH" command -v agy >/dev/null 2>&1; then
+    if [ -r /proc/cpuinfo ] && ! grep -qiE '^flags[[:space:]]*:.*\bpclmulqdq\b' /proc/cpuinfo 2>/dev/null; then
+        echo "Процесор без pclmulqdq (Intel Atom N450): пропускаємо agy — працюватиме вхід Google через браузер (gemini.google.com) + bash 50/50 без API-ключа."
+    elif PATH="${TARGET_HOME}/.local/bin:/usr/local/bin:$PATH" command -v agy >/dev/null 2>&1; then
         echo "Офіційний Google Antigravity CLI (agy) вже встановлено."
     else
         echo "Встановлення офіційного Google Antigravity CLI (agy)..."
@@ -176,10 +178,10 @@ if [ "$SKIP_AGY" -eq 0 ]; then
             AGY_INSTALL_CMD='tmp=$(mktemp "${TMPDIR:-/tmp}/agy_install.XXXXXX") || exit 1; rc=0; if curl -fsSL https://antigravity.google/cli/install.sh -o "$tmp"; then bash "$tmp" || rc=$?; else rc=$?; fi; rm -f "$tmp"; exit "$rc"'
             if [ "$IS_SUDO_USER" -eq 1 ]; then
                 run_as_target sh -c "$AGY_INSTALL_CMD" \
-                    || echo "Попередження: не вдалося встановити agy (можна повторити при першому запуску)." >&2
+                    || echo "Попередження: не вдалося встановити agy (доступний веб-режим gemini.google.com)." >&2
             else
                 sh -c "$AGY_INSTALL_CMD" \
-                    || echo "Попередження: не вдалося встановити agy (можна повторити при першому запуску)." >&2
+                    || echo "Попередження: не вдалося встановити agy (доступний веб-режим gemini.google.com)." >&2
             fi
         else
             echo "Попередження: потрібні curl і bash для автоматичного встановлення agy." >&2
@@ -193,14 +195,21 @@ WINOPTS="${ICEWM_DIR}/winoptions"
 SNIPPET="${SCRIPT_DIR}/packaging/icewm-winoptions.snippet"
 
 if [ -f "$SNIPPET" ]; then
-    if ask_yes "Додати правила безрамкового вікна (1024x574) у ${WINOPTS}?"; then
+    if ask_yes "Оновити/додати правила безрамкового 50/50 вікна у ${WINOPTS}?"; then
         [ -d "$ICEWM_DIR" ] || mkdir -p "$ICEWM_DIR"
-        if [ -f "$WINOPTS" ] && grep -q "N210Gemini.N210Gemini.dTitleBar" "$WINOPTS"; then
-            echo "Правила IceWM уже присутні у ${WINOPTS}."
+        if [ -f "$WINOPTS" ] && grep -q "N210GeminiWeb\.N210GeminiWeb\.geometry" "$WINOPTS"; then
+            echo "Правила IceWM уже оновлено у ${WINOPTS}."
         else
+            if [ -f "$WINOPTS" ]; then
+                tmp_w=$(mktemp "${TMPDIR:-/tmp}/n210_winopts.XXXXXX" 2>/dev/null || true)
+                if [ -n "$tmp_w" ]; then
+                    grep -vE 'N210Gemini|stterm\.N210Gemini|# N210 Gemini|# 50/50 split for Google Web' "$WINOPTS" > "$tmp_w" || true
+                    mv "$tmp_w" "$WINOPTS"
+                fi
+            fi
             printf '\n' >> "$WINOPTS"
             cat "$SNIPPET" >> "$WINOPTS"
-            echo "Правила IceWM додано до ${WINOPTS}."
+            echo "Правила IceWM оновлено у ${WINOPTS}."
         fi
         fix_owner "$ICEWM_DIR" "$WINOPTS"
         if [ -n "${DISPLAY:-}" ]; then
@@ -270,5 +279,4 @@ fi
 
 echo ""
 echo "Готово! Просто запустіть: ${PREFIX}/bin/n210-gemini-launch"
-echo "(або відкрийте «N210 Gemini» у меню IceWM) та увійдіть через Google (пошта + пароль у браузері) — API-ключ не потрібен!"
-echo "Додатково: ультралегкий режим з API-ключем (6 МБ RAM): ${PREFIX}/bin/n210-gemini-launch --api"
+echo "(або відкрийте «N210 Gemini» у меню IceWM) та увійдіть своєю Google-поштою і паролем — API-ключ не потрібен!"

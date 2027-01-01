@@ -6,14 +6,14 @@
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#f4f6f9" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)">
-  <meta name="description" content="n210-gemini v1.1.2 — надлегкий 50/50 спліт Gemini + bash-термінал для Samsung N210 (antiX-26.1 / Debian 13). Вхід через Google без API-ключа (agy, без Node.js) та C11-режим --api (6 МБ RAM).">
+  <meta name="description" content="n210-gemini v1.2.0 — 50/50 спліт Gemini + bash-термінал для Samsung N210 (Atom N450, antiX-26.1 / IceWM). Прямий вхід Google-поштою і паролем (gemini.google.com) без API-ключа та без збоїв agy.">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="n210-gemini v1.1.2 — Gemini (без API-ключа) + Термінал 50/50">
-  <meta property="og:description" content="Вхід через Google (пошта + пароль, без API-ключа) через нативний agy або ультралегкий C11-режим --api (6 МБ RAM). Ліворуч — Gemini, праворуч — bash у tmux.">
-  <meta property="og:url" content="https://joncarterisaman-source.github.io/n210-gemini/">
+  <meta property="og:title" content="n210-gemini v1.2.0 — Gemini (пошта Google, без API-ключа) + Термінал 50/50">
+  <meta property="og:description" content="Вхід через Google-пошту і пароль (без API-ключа) у 50/50 спліті з легким bash-терміналом для Samsung N210 (1024×600, Intel Atom N450).">
+  <meta property="og:url" content="https://n210-split.cloud.run/">
   <meta name="twitter:card" content="summary">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1117'/%3E%3Crect x='3' y='5' width='12' height='22' rx='2' fill='%2300e5b0'/%3E%3Crect x='17' y='5' width='12' height='22' rx='2' fill='%231f2733' stroke='%235cc8ff' stroke-width='1.5'/%3E%3C/svg%3E">
-  <title>n210-gemini v1.1.2 — Gemini без API-ключа + Термінал 50/50 для Samsung N210</title>
+  <title>n210-gemini v1.2.0 — Gemini поштою Google + Термінал 50/50 для Samsung N210</title>
   <style>
     :root {
       --bg-light: #f4f6f9;
@@ -621,35 +621,35 @@
   <main class="container">
     <section class="hero">
       <div class="hero-inner">
-        <span class="chip">v1.1.2 · Samsung N210 · Intel Atom N450 · antiX-26.1 / IceWM · 1024×600</span>
+        <span class="chip">v1.2.0 · Samsung N210 · Intel Atom N450 · antiX-26.1 / IceWM · 1024×600</span>
         <h1 id="hero-title">Надлегкий Gemini + Термінал 50/50</h1>
         <p class="hero-lead">
-          <strong>Без ключа API</strong>: при першому запуску натискаєте <kbd>Enter</kbd>, і відкривається стандартний вхід
-          <strong>Google у браузері (пошта + пароль)</strong> через офіційний Google Antigravity CLI (<code>agy</code>, без Node.js!).
-          Ліва половина екрана — Gemini (<code>agy</code>), права — живий <code>bash</code> у <code>tmux</code> (<kbd>F12</kbd> або <kbd>Ctrl+\</kbd> перемикає панелі).
+          <strong>Вхід поштою та паролем Google — без API-ключа!</strong> На Samsung N210 (Intel Atom N450) ліворуч
+          відкривається чисте вікно Google Gemini (<code>gemini.google.com</code>, без зайвих панелей), а праворуч —
+          легкий термінал <code>bash</code> у 50/50 спліті IceWM. Програма <strong>ніколи не запитує API_KEY</strong>.
         </p>
 
         <div class="download-center">
           <a
             class="btn-download"
-            href="./downloads/n210-gemini-1.1.2.tar.gz"
-            download="n210-gemini-1.1.2.tar.gz"
+            href="./downloads/n210-gemini-1.2.0.tar.gz"
+            download="n210-gemini-1.2.0.tar.gz"
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
               <polyline points="7 10 12 15 17 10"/>
               <line x1="12" y1="15" x2="12" y2="3"/>
             </svg>
-            Завантажити (tar.gz · 75 КБ)
+            Завантажити (tar.gz · 79 КБ)
           </a>
 
           <div class="secondary-links">
             <a
               class="btn-secondary"
-              href="./downloads/n210-gemini_1.1.2_amd64.deb"
-              download="n210-gemini_1.1.2_amd64.deb"
+              href="./downloads/n210-gemini_1.2.0_amd64.deb"
+              download="n210-gemini_1.2.0_amd64.deb"
             >
-              Пакет .deb (38 КБ · 64-bit amd64)
+              Пакет .deb (41 КБ · 64-bit amd64)
             </a>
             <a
               class="btn-secondary"
@@ -661,7 +661,7 @@
         </div>
 
         <div class="install-box">
-          <code id="install-cmd">curl -sLO https://raw.githubusercontent.com/joncarterisaman-source/n210-gemini/main/docs/downloads/n210-gemini-1.1.2.tar.gz &amp;&amp; tar -xzf n210-gemini-1.1.2.tar.gz &amp;&amp; cd n210-gemini-1.1.2 &amp;&amp; ./install.sh</code>
+          <code id="install-cmd">curl -sLO https://n210-split.cloud.run/downloads/n210-gemini-1.2.0.tar.gz &amp;&amp; tar -xzf n210-gemini-1.2.0.tar.gz &amp;&amp; cd n210-gemini-1.2.0 &amp;&amp; ./install.sh</code>
           <button type="button" class="copy-btn" id="copy-btn">Копіювати</button>
           <span class="visually-hidden" id="copy-status" role="status" aria-live="polite"></span>
         </div>
@@ -670,12 +670,12 @@
           <summary>Контрольні суми SHA-256 (перевірка завантажених файлів)</summary>
           <div class="checksums-body">
             <p>
-              <code>n210-gemini-1.1.2.tar.gz</code>:<br>
-              <code>59ec58c7119d3c3615850e0bb217f38e268e06fcc973e33909be7cb0bf3b9698</code>
+              <code>n210-gemini-1.2.0.tar.gz</code>:<br>
+              <code>4c00c6a4d215cf8242c70d4e84d213d1eab41fdc9776e1e790a37a05bff99da5</code>
             </p>
             <p>
-              <code>n210-gemini_1.1.2_amd64.deb</code>:<br>
-              <code>b0c02678dd8b52bd541c71557b494433295a9c61dd65c2862e04fc8c2b254466</code>
+              <code>n210-gemini_1.2.0_amd64.deb</code>:<br>
+              <code>5e964befb51d390bebbbaff9bfeac0ccc91e0236a98df41294a824c53e4eec01</code>
             </p>
             <p>
               <a href="./downloads/SHA256SUMS">Завантажити SHA256SUMS</a> ·
@@ -693,29 +693,26 @@
           <h3>На Samsung N210 (antiX-26.1 / Debian 13)</h3>
           <ul>
             <li>
-              <strong>Варіант A (<code>.tar.gz</code>, 32-bit і 64-bit)</strong> — збереться під Atom N450 через <code>gcc</code> і встановить <code>agy</code>:<br>
-              <code>tar -xzf n210-gemini-1.1.2.tar.gz &amp;&amp; cd n210-gemini-1.1.2 &amp;&amp; ./install.sh</code>
+              <strong>Варіант A (<code>.tar.gz</code>, 32-bit і 64-bit)</strong> — збереться під Atom N450 через <code>gcc</code> і налаштує 50/50 спліт:<br>
+              <code>tar -xzf n210-gemini-1.2.0.tar.gz &amp;&amp; cd n210-gemini-1.2.0 &amp;&amp; ./install.sh</code>
             </li>
             <li>
               <strong>Варіант B (<code>.deb</code>, лише 64-bit <code>amd64</code>)</strong>:<br>
-              <code>sudo apt update &amp;&amp; sudo apt install -y ./n210-gemini_1.1.2_amd64.deb</code>
+              <code>sudo apt update &amp;&amp; sudo apt install -y ./n210-gemini_1.2.0_amd64.deb</code>
             </li>
             <li>
-              <strong>Оновлення без конфліктів (v1.1.2)</strong>: пакет <code>.deb</code> і <code>install.sh</code> автоматично прибирають старі копії v1.0.0 із <code>/usr/local/bin</code> та завислі сесії <code>tmux</code>, а звичайний запуск <code>n210-gemini</code> без ключа API сам переходить у вхід Google (<code>--api</code> для C11-режиму).
+              <strong>Чому більше не просить API_KEY (v1.2.0)</strong>: Google <code>agy</code> CLI падає на Intel Atom N450 (відсутня інструкція <code>pclmulqdq</code>), через що раніше спрацьовував запит ключа. Тепер на Atom N450 автоматично запускається компактне вікно <code>gemini.google.com</code> + термінал 50/50 — вводите лише свою пошту та пароль Google!
             </li>
             <li>
-              <strong>Вхід через Google (без API-ключа)</strong>: запустіть <code>n210-gemini-launch</code> (або з меню IceWM) і натисніть <kbd>Enter</kbd> — відкриється стандартна сторінка входу Google (пошта + пароль) через офіційний <code>agy</code> (без Node.js).
+              <strong>Перший вхід</strong>: запустіть <strong>N210 Gemini</strong> з меню IceWM або команду <code>n210-gemini-launch</code> — у лівій половині екрана введіть Google-пошту й пароль один раз (сесія зберігається).
             </li>
             <li>
-              <strong>Якщо браузер не відкрився автоматично</strong> (наприклад, мінімальний <code>antiX</code>): оберіть пункт <code>[2]</code> — вхід за посиланням і кодом (<code>agy login --no-browser</code>).
-            </li>
-            <li>
-              <strong>Перевірити версію в терміналі</strong> (показує версію <code>n210-gemini</code> та <code>agy</code>):<br>
+              <strong>Перевірити версію в терміналі</strong>:<br>
               <code>n210-gemini-launch --version</code> (коротко: <code>-v</code>)<br>
-              <code>n210-gemini --version</code> — версія C11-клієнта (<code>--api</code>)
+              <code>n210-gemini --version</code> — версія клієнта
             </li>
             <li>
-              <strong>Режим з API-ключем (6 МБ RAM)</strong>: пункт <code>[3]</code> або <code>n210-gemini-launch --api</code> — ультралегкий нативний C11-режим для тих, хто захоче використовувати <code>GEMINI_API_KEY</code>.
+              <strong>Для новіших CPU або опції <code>--api</code></strong>: на процесорах із <code>pclmulqdq</code> доступний режим <code>n210-gemini-launch --agy</code>, а для явного API-ключа — <code>n210-gemini-launch --api</code>.
             </li>
           </ul>
         </article>
@@ -723,13 +720,13 @@
         <article class="guide-card">
           <h3>Якщо завантажуєте з телефону</h3>
           <p>
-            Найпростіше — запустіть команду <code>curl</code> вище прямо в терміналі нетбука: вона сама завантажить архів, розпакує його та встановить програму разом з <code>agy</code> без <code>git</code>.
+            Найпростіше — запустіть команду <code>curl</code> вище прямо в терміналі нетбука: вона сама завантажить архів, розпакує його та оновить програму без <code>git</code>.
           </p>
           <p>
-            Або перекиньте скачаний файл із телефону на нетбук (USB-кабель, флешка чи Telegram «Вибране») і запустіть <code>./install.sh</code> (або <code>sudo apt install -y ./n210-gemini_1.1.2_amd64.deb</code>).
+            Або перекиньте скачаний файл із телефону на нетбук (USB-кабель, флешка чи Telegram «Вибране») і запустіть <code>./install.sh</code> (або <code>sudo apt install -y ./n210-gemini_1.2.0_amd64.deb</code>).
           </p>
           <p>
-            Після першого входу через Google наступні запуски одразу відкривають 50/50 спліт у <code>tmux</code>: ліворуч Gemini (<code>agy</code>), праворуч живий <code>bash</code> (<kbd>F12</kbd> або <kbd>Ctrl+\</kbd> перемикає панелі).
+            У меню профілю Firefox приховані зайві вкладки й панель адрес, щоб на екрані <code>1024×600</code> лишався максимум місця під чат Gemini і термінал <code>bash</code> (<kbd>Ctrl+L</kbd> тимчасово відкриває адресний рядок).
           </p>
         </article>
       </div>
@@ -876,7 +873,7 @@ NAME       TYPE SIZE USED PRIO
               <code>sudo apt remove -y n210-gemini</code>
             </li>
             <li>
-              <strong>Якщо встановлювали з архіву <code>.tar.gz</code></strong> (з теки <code>n210-gemini-1.1.2</code>):<br>
+              <strong>Якщо встановлювали з архіву <code>.tar.gz</code></strong> (з теки <code>n210-gemini-1.2.0</code>):<br>
               <code>sudo make uninstall</code><br>
               <small>(якщо ставили у домашню теку — <code>make PREFIX="$HOME/.local" uninstall</code>)</small>
             </li>
@@ -891,16 +888,16 @@ NAME       TYPE SIZE USED PRIO
           <h3>Повне очищення даних, акаунта й IceWM (за бажанням)</h3>
           <ul>
             <li>
-              <strong>Вийти з Google-акаунта та видалити <code>agy</code>:</strong><br>
-              <code>agy logout; rm -rf ~/.local/bin/agy ~/.gemini</code>
+              <strong>Вийти з Google-акаунта у веб-профілі або <code>agy</code>:</strong><br>
+              <code>n210-gemini-launch --logout</code> (та <code>rm -rf ~/.local/bin/agy ~/.gemini</code> за потреби)
             </li>
             <li>
-              <strong>Видалити локальні налаштування, API-ключ і історію чату:</strong><br>
+              <strong>Видалити локальні налаштування, профілі та історію:</strong><br>
               <code>rm -rf ~/.config/n210-gemini ~/.local/share/n210-gemini</code>
             </li>
             <li>
               <strong>Прибрати правила вікна IceWM (якщо додавали під час встановлення):</strong><br>
-              <code>sed -i '/N210Gemini\./d; /# n210-gemini/d' ~/.icewm/winoptions &amp;&amp; (icesh restart || pkill -HUP -x icewm)</code>
+              <code>sed -i '/N210Gemini/d; /# N210 Gemini/d; /# 50\/50 split for Google Web/d' ~/.icewm/winoptions &amp;&amp; (icesh restart || pkill -HUP -x icewm)</code>
             </li>
           </ul>
         </article>
@@ -909,7 +906,7 @@ NAME       TYPE SIZE USED PRIO
 
     <footer>
       <p>
-        n210-gemini v1.1.2 для Samsung N210 (antiX-26.1 / Debian 13 Trixie / IceWM 4.1.0) ·
+        n210-gemini v1.2.0 для Samsung N210 (antiX-26.1 / Debian 13 Trixie / IceWM 4.1.0) ·
         <a href="https://github.com/joncarterisaman-source/n210-gemini">GitHub: joncarterisaman-source/n210-gemini</a> ·
         <a href="./downloads/">Завантаження</a>
       </p>
@@ -925,8 +922,8 @@ NAME       TYPE SIZE USED PRIO
 
       if (cmd && (window.location.protocol === "https:" ||
           (window.location.protocol === "http:" && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname)))) {
-        const pkgUrl = new URL("./downloads/n210-gemini-1.1.2.tar.gz", window.location.href).href;
-        cmd.textContent = "curl -sLO " + pkgUrl + " && tar -xzf n210-gemini-1.1.2.tar.gz && cd n210-gemini-1.1.2 && ./install.sh";
+        const pkgUrl = new URL("./downloads/n210-gemini-1.2.0.tar.gz", window.location.href).href;
+        cmd.textContent = "curl -sLO " + pkgUrl + " && tar -xzf n210-gemini-1.2.0.tar.gz && cd n210-gemini-1.2.0 && ./install.sh";
       }
 
       if (tableWrap) {

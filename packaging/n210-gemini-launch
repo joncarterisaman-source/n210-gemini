@@ -7,7 +7,7 @@ if [ -n "${HOME:-}" ]; then
 fi
 export PATH
 
-N210_VERSION="1.1.2"
+N210_VERSION="1.2.0"
 SELF="$0"
 TMUX_SOCKET="${N210_TMUX_SOCKET:-n210-gemini}"
 SESSION_NAME="${N210_SESSION_NAME:-n210}"
@@ -35,8 +35,28 @@ resolve_self() {
 SELF_REAL=$(resolve_self)
 SELF_DIR=$(CDPATH= cd -- "$(dirname -- "$SELF_REAL")" && pwd)
 
+cpu_supports_agy() {
+    if [ "${N210_FORCE_NO_PCLMUL:-0}" = "1" ]; then
+        return 1
+    fi
+    if [ "${N210_FORCE_CPU_AGY:-0}" = "1" ]; then
+        return 0
+    fi
+    if [ -r /proc/cpuinfo ]; then
+        if grep -qiE '^flags[[:space:]]*:.*\bpclmulqdq\b' /proc/cpuinfo 2>/dev/null; then
+            return 0
+        fi
+        return 1
+    fi
+    return 0
+}
+
 print_version() {
     printf 'n210-gemini %s\n' "$N210_VERSION"
+    if ! cpu_supports_agy; then
+        printf 'mode: Google Web (https://gemini.google.com) + bash (CPU без pclmulqdq, без API-ключа)\n'
+        return 0
+    fi
     if command -v agy >/dev/null 2>&1; then
         agy_ver=$(agy --version 2>/dev/null | head -n 1 || true)
         if [ -n "$agy_ver" ]; then
@@ -45,7 +65,7 @@ print_version() {
             printf 'agy: встановлено\n'
         fi
     else
-        printf 'agy: не встановлено\n'
+        printf 'agy: не встановлено (доступний режим --web через браузер)\n'
     fi
 }
 
@@ -53,18 +73,21 @@ print_help() {
     cat <<'EOF'
 Використання: n210-gemini-launch [ОПЦІЇ]
 
-Запускає 50/50 tmux-спліт: Gemini (ліворуч) + bash (праворуч).
-За замовчуванням використовує вхід через акаунт Google (без API-ключа).
+Запускає 50/50 спліт: Google Gemini (ліворуч) + bash (праворуч).
+На Samsung N210 (Intel Atom N450 без pclmulqdq) відкриває gemini.google.com у браузері
+(вхід через Google-пошту і пароль, без API-ключа) та легкий xterm поруч.
 
 Опції:
-  --login             Виконати вхід через Google (agy login)
-  --logout            Вийти з акаунту Google (agy logout)
-  --no-browser        Вхід за посиланням без браузера
+  --web               Веб-чат gemini.google.com (ліворуч) + bash (праворуч) 50/50
+  --agy               Термінальний режим через Google Antigravity CLI (потребує pclmulqdq)
+  --login             Відкрити сторінку входу Google
+  --logout            Вийти з акаунту Google
+  --no-browser        Вхід за посиланням без браузера (лише для --agy)
   -m, --model <id>    Вибрати модель Gemini
   --api               Запустити легкий C11-клієнт з API-ключем (6 МБ RAM)
   -k, --key-file <p>  Файл API-ключа (для режиму --api)
   -a, --ascii         ASCII-рамки (для режиму --api)
-  --new               Перестворити tmux-сесію
+  --new               Перестворити сесію / вікна
   -v, --version       Показати версію програми
   -h, --help          Показати цю довідку
 EOF
@@ -110,6 +133,8 @@ find_tmux_conf() {
 
 FORCE_NEW=0
 USE_API=0
+USE_WEB=0
+USE_AGY=0
 OPT_LOGIN=0
 OPT_LOGOUT=0
 OPT_NO_BROWSER=0
@@ -127,6 +152,16 @@ parse_args() {
                 ;;
             --api)
                 USE_API=1
+                HAS_MODE_FLAGS=1
+                shift
+                ;;
+            --web)
+                USE_WEB=1
+                HAS_MODE_FLAGS=1
+                shift
+                ;;
+            --agy)
+                USE_AGY=1
                 HAS_MODE_FLAGS=1
                 shift
                 ;;
@@ -202,8 +237,8 @@ parse_args() {
     done
 
     if [ "$USE_API" -eq 1 ]; then
-        if [ "$OPT_LOGIN" -eq 1 ] || [ "$OPT_LOGOUT" -eq 1 ] || [ "$OPT_NO_BROWSER" -eq 1 ]; then
-            echo "Помилка: опції --login/--logout/--no-browser несумісні з --api." >&2
+        if [ "$USE_WEB" -eq 1 ] || [ "$USE_AGY" -eq 1 ] || [ "$OPT_LOGIN" -eq 1 ] || [ "$OPT_LOGOUT" -eq 1 ] || [ "$OPT_NO_BROWSER" -eq 1 ]; then
+            echo "Помилка: опція --api несумісна з --web/--agy/--login/--logout/--no-browser." >&2
             exit 1
         fi
     else
@@ -211,6 +246,16 @@ parse_args() {
             echo "Помилка: опції --key-file та --ascii доступні лише в режимі --api." >&2
             exit 1
         fi
+    fi
+
+    if [ "$USE_WEB" -eq 1 ] && [ "$USE_AGY" -eq 1 ]; then
+        echo "Помилка: опції --web та --agy несумісні." >&2
+        exit 1
+    fi
+
+    if [ "$USE_AGY" -eq 1 ] && ! cpu_supports_agy; then
+        echo "Помилка: agy потребує процесора з інструкцією pclmulqdq (недоступно на Intel Atom N450). Використайте запуск без --agy (веб-режим з входом Google)." >&2
+        exit 1
     fi
 }
 
@@ -250,6 +295,309 @@ detect_term_size() {
     fi
 }
 
+detect_workarea() {
+    WORK_X=0
+    WORK_Y=0
+    WORK_W=1024
+    WORK_H=574
+
+    if command -v xprop >/dev/null 2>&1; then
+        wa=$(xprop -root _NET_WORKAREA 2>/dev/null | sed -n 's/.*= *\([0-9][0-9]*\), *\([0-9][0-9]*\), *\([0-9][0-9]*\), *\([0-9][0-9]*\).*/\1 \2 \3 \4/p' | head -n 1 || true)
+        if [ -n "$wa" ]; then
+            IFS=' ' read -r wx wy ww wh <<EOF
+$wa
+EOF
+            if [ -n "${wh:-}" ] && [ "$ww" -ge 320 ] && [ "$wh" -ge 200 ]; then
+                WORK_X="$wx"
+                WORK_Y="$wy"
+                WORK_W="$ww"
+                WORK_H="$wh"
+                return 0
+            fi
+        fi
+    fi
+
+    if command -v xrandr >/dev/null 2>&1; then
+        xr=$(xrandr --current 2>/dev/null | sed -n 's/.* \([0-9][0-9]*\)x\([0-9][0-9]*\).*\*.*/\1 \2/p' | head -n 1 || true)
+        if [ -n "$xr" ]; then
+            IFS=' ' read -r xw xh <<EOF
+$xr
+EOF
+            if [ -n "${xh:-}" ] && [ "$xw" -ge 320 ] && [ "$xh" -ge 240 ]; then
+                WORK_W="$xw"
+                WORK_H=$((xh - 26))
+                return 0
+            fi
+        fi
+    fi
+}
+
+detect_font() {
+    FONT_OPT="DejaVu Sans Mono"
+    FONT_SZ="9"
+    if command -v fc-list >/dev/null 2>&1; then
+        if fc-list : family 2>/dev/null | grep -qi "^Terminus"; then
+            FONT_OPT="Terminus"
+            FONT_SZ="10"
+        fi
+    fi
+}
+
+find_web_browser() {
+    if [ -n "${N210_BROWSER:-}" ]; then
+        if [ -x "$N210_BROWSER" ] || command -v "$N210_BROWSER" >/dev/null 2>&1; then
+            printf '%s\n' "$N210_BROWSER"
+            return 0
+        fi
+    fi
+    for b in \
+        chromium chromium-browser google-chrome google-chrome-stable brave-browser vivaldi \
+        firefox firefox-esr librewolf \
+        falkon midori seamonkey x-www-browser
+    do
+        if command -v "$b" >/dev/null 2>&1; then
+            printf '%s\n' "$b"
+            return 0
+        fi
+    done
+    return 1
+}
+
+ensure_firefox_profile() {
+    prof_dir="$1"
+    mkdir -p "$prof_dir/chrome"
+    cat > "$prof_dir/user.js" <<'EOF'
+user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
+user_pref("dom.ipc.processCount", 1);
+user_pref("browser.shell.checkDefaultBrowser", false);
+user_pref("browser.sessionstore.resume_from_crash", false);
+user_pref("browser.tabs.warnOnClose", false);
+user_pref("browser.startup.homepage_override.mstone", "ignore");
+user_pref("datareporting.policy.dataSubmissionEnabled", false);
+user_pref("toolkit.telemetry.enabled", false);
+user_pref("browser.cache.disk.enable", false);
+EOF
+    cat > "$prof_dir/chrome/userChrome.css" <<'EOF'
+#TabsToolbar,
+#PersonalToolbar {
+  visibility: collapse !important;
+}
+#nav-bar:not(:focus-within) {
+  min-height: 0 !important;
+  max-height: 0 !important;
+  overflow: hidden !important;
+  opacity: 0 !important;
+  border: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+EOF
+}
+
+snap_split_windows() {
+    web_pid="$1"
+    term_pid="$2"
+    wx="$3"
+    wy="$4"
+    hw="$5"
+    wh="$6"
+    rx="$7"
+    rw="$8"
+
+    if ! command -v wmctrl >/dev/null 2>&1 && ! command -v xdotool >/dev/null 2>&1; then
+        return 0
+    fi
+
+    web_snapped=0
+    term_snapped=0
+    tries=0
+    while [ "$tries" -lt 24 ]; do
+        if [ "$web_snapped" -eq 0 ]; then
+            if command -v wmctrl >/dev/null 2>&1; then
+                wid=$(wmctrl -lp -x 2>/dev/null | awk -v pid="$web_pid" '
+                    tolower($4) ~ /n210geminiweb/ || (pid != "" && $3 == pid) { print $1; exit }
+                ' || true)
+                if [ -n "$wid" ]; then
+                    wmctrl -i -r "$wid" -b remove,maximized_vert,maximized_horz >/dev/null 2>&1 || true
+                    wmctrl -i -r "$wid" -e "0,${wx},${wy},${hw},${wh}" >/dev/null 2>&1 || true
+                    web_snapped=1
+                fi
+            elif command -v xdotool >/dev/null 2>&1; then
+                wid=$(xdotool search --onlyvisible --classname "N210GeminiWeb" 2>/dev/null | head -n 1 || true)
+                if [ -z "$wid" ] && [ -n "$web_pid" ]; then
+                    wid=$(xdotool search --onlyvisible --pid "$web_pid" 2>/dev/null | head -n 1 || true)
+                fi
+                if [ -n "$wid" ]; then
+                    xdotool windowmove "$wid" "$wx" "$wy" windowsize "$wid" "$hw" "$wh" >/dev/null 2>&1 || true
+                    web_snapped=1
+                fi
+            fi
+        fi
+
+        if [ "$term_snapped" -eq 0 ]; then
+            if command -v wmctrl >/dev/null 2>&1; then
+                twid=$(wmctrl -lp -x 2>/dev/null | awk -v pid="$term_pid" '
+                    tolower($4) ~ /n210geminiterm/ || (pid != "" && $3 == pid) { print $1; exit }
+                ' || true)
+                if [ -n "$twid" ]; then
+                    wmctrl -i -r "$twid" -b remove,maximized_vert,maximized_horz >/dev/null 2>&1 || true
+                    wmctrl -i -r "$twid" -e "0,${rx},${wy},${rw},${wh}" >/dev/null 2>&1 || true
+                    term_snapped=1
+                fi
+            elif command -v xdotool >/dev/null 2>&1; then
+                twid=$(xdotool search --onlyvisible --classname "N210GeminiTerm" 2>/dev/null | head -n 1 || true)
+                if [ -z "$twid" ] && [ -n "$term_pid" ]; then
+                    twid=$(xdotool search --onlyvisible --pid "$term_pid" 2>/dev/null | head -n 1 || true)
+                fi
+                if [ -n "$twid" ]; then
+                    xdotool windowmove "$twid" "$rx" "$wy" windowsize "$twid" "$rw" "$wh" >/dev/null 2>&1 || true
+                    term_snapped=1
+                fi
+            fi
+        fi
+
+        if [ "$web_snapped" -eq 1 ] && [ "$term_snapped" -eq 1 ]; then
+            break
+        fi
+        sleep 0.25
+        tries=$((tries + 1))
+    done
+}
+
+run_web_split() {
+    CFG_ROOT="${XDG_CONFIG_HOME:-${HOME:-/tmp}/.config}/n210-gemini"
+    FF_PROFILE="$CFG_ROOT/firefox-profile"
+    CHR_PROFILE="$CFG_ROOT/chromium-profile"
+
+    if [ "$OPT_LOGOUT" -eq 1 ]; then
+        rm -rf "$FF_PROFILE" "$CHR_PROFILE"
+        echo "Дані входу Google у веб-профілі n210-gemini очищено."
+        return 0
+    fi
+
+    if [ -z "${DISPLAY:-}" ]; then
+        echo "Помилка: режим входу через Google-пошту на цьому CPU (без pclmulqdq) потребує X11 (\$DISPLAY)." >&2
+        echo "Запустіть «N210 Gemini» з меню IceWM або з терміналу всередині графічної сесії." >&2
+        exit 1
+    fi
+
+    WEB_URL="https://gemini.google.com/app"
+    if [ "$OPT_LOGIN" -eq 1 ]; then
+        WEB_URL="https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fgemini.google.com%2Fapp"
+    fi
+
+    BROWSER_BIN=$(find_web_browser || true)
+    if [ -z "$BROWSER_BIN" ]; then
+        msg="Не знайдено браузер (firefox / firefox-esr / chromium) для входу через Google. Встановіть: sudo apt update && sudo apt install -y firefox-esr"
+        echo "Помилка: $msg" >&2
+        if command -v xterm >/dev/null 2>&1; then
+            xterm -title "N210 Gemini" -e sh -c 'printf "%s\n\nНатисніть Enter..." "$1"; read -r _' sh "$msg" || true
+        fi
+        exit 1
+    fi
+
+    detect_workarea
+    HALF_W=$((WORK_W / 2))
+    RIGHT_X=$((WORK_X + HALF_W))
+    RIGHT_W=$((WORK_W - HALF_W))
+
+    WEB_PID=""
+    BROWSER_NAME=$(basename -- "$BROWSER_BIN")
+    case "$BROWSER_NAME" in
+        chromium|chromium-browser|google-chrome|google-chrome-stable|brave-browser|vivaldi)
+            mkdir -p "$CHR_PROFILE"
+            "$BROWSER_BIN" \
+                --app="$WEB_URL" \
+                --class=N210GeminiWeb \
+                --name=N210GeminiWeb \
+                --user-data-dir="$CHR_PROFILE" \
+                --window-position="${WORK_X},${WORK_Y}" \
+                --window-size="${HALF_W},${WORK_H}" \
+                --no-first-run \
+                --no-default-browser-check \
+                >/dev/null 2>&1 &
+            WEB_PID=$!
+            ;;
+        firefox|firefox-esr|librewolf)
+            ensure_firefox_profile "$FF_PROFILE"
+            if [ "$FORCE_NEW" -eq 1 ] && command -v pkill >/dev/null 2>&1; then
+                pkill -f "$FF_PROFILE" >/dev/null 2>&1 || true
+                sleep 0.3
+            fi
+            already_up=0
+            if command -v pgrep >/dev/null 2>&1 && pgrep -f "$FF_PROFILE" >/dev/null 2>&1; then
+                already_up=1
+            fi
+            if [ "$already_up" -eq 1 ] && [ "$OPT_LOGIN" -eq 0 ]; then
+                if command -v wmctrl >/dev/null 2>&1; then
+                    wmctrl -x -a N210GeminiWeb >/dev/null 2>&1 || true
+                fi
+            else
+                "$BROWSER_BIN" \
+                    --no-remote \
+                    --profile "$FF_PROFILE" \
+                    --class N210GeminiWeb \
+                    --name N210GeminiWeb \
+                    --width "$HALF_W" \
+                    --height "$WORK_H" \
+                    "$WEB_URL" \
+                    >/dev/null 2>&1 &
+                WEB_PID=$!
+            fi
+            ;;
+        *)
+            "$BROWSER_BIN" "$WEB_URL" >/dev/null 2>&1 &
+            WEB_PID=$!
+            ;;
+    esac
+
+    detect_font
+    if [ "$FONT_OPT" = "Terminus" ]; then
+        TERM_COLS=$((RIGHT_W / 8))
+        TERM_ROWS=$((WORK_H / 16))
+    else
+        TERM_COLS=$((RIGHT_W / 7))
+        TERM_ROWS=$((WORK_H / 15))
+    fi
+    [ "$TERM_COLS" -lt 40 ] && TERM_COLS=64
+    [ "$TERM_ROWS" -lt 16 ] && TERM_ROWS=35
+
+    USER_SHELL="${SHELL:-/bin/bash}"
+    TERM_PID=""
+    if command -v xterm >/dev/null 2>&1; then
+        xterm \
+            -class N210GeminiTerm \
+            -name N210GeminiTerm \
+            -title "N210 Terminal" \
+            -tn xterm-256color \
+            -u8 \
+            -xrm 'XTerm*metaSendsEscape: true' \
+            -xrm 'XTerm*altSendsEscape: true' \
+            -xrm 'XTerm*eightBitInput: false' \
+            -xrm 'XTerm*bellIsUrgent: false' \
+            -bg '#0c0e12' \
+            -fg '#e4e7eb' \
+            +sb -b 0 -bw 0 \
+            -fa "$FONT_OPT" -fs "$FONT_SZ" \
+            -geometry "${TERM_COLS}x${TERM_ROWS}+${RIGHT_X}+${WORK_Y}" \
+            -e sh -c 'stty -ixon 2>/dev/null || true; exec "$1" -i' sh "$USER_SHELL" \
+            >/dev/null 2>&1 &
+        TERM_PID=$!
+    elif command -v stterm >/dev/null 2>&1; then
+        stterm -c N210GeminiTerm -t "N210 Terminal" -g "${TERM_COLS}x${TERM_ROWS}+${RIGHT_X}+${WORK_Y}" \
+            -e sh -c 'stty -ixon 2>/dev/null || true; exec "$1" -i' sh "$USER_SHELL" \
+            >/dev/null 2>&1 &
+        TERM_PID=$!
+    elif command -v roxterm >/dev/null 2>&1; then
+        roxterm --separate --hide-menubar --title="N210 Terminal" --geometry="${TERM_COLS}x${TERM_ROWS}+${RIGHT_X}+${WORK_Y}" \
+            -e sh -c 'stty -ixon 2>/dev/null || true; exec "$1" -i' sh "$USER_SHELL" \
+            >/dev/null 2>&1 &
+        TERM_PID=$!
+    fi
+
+    snap_split_windows "$WEB_PID" "$TERM_PID" "$WORK_X" "$WORK_Y" "$HALF_W" "$WORK_H" "$RIGHT_X" "$RIGHT_W"
+}
+
 run_tmux_session() {
     unset TMUX || true
 
@@ -276,9 +624,6 @@ run_tmux_session() {
         [ "$OPT_LOGOUT" -eq 1 ] && set -- "$@" --logout
         [ "$OPT_NO_BROWSER" -eq 1 ] && set -- "$@" --no-browser
         [ -n "$OPT_MODEL" ] && set -- "$@" --model "$OPT_MODEL"
-        if API_BIN=$(find_bin n210-gemini 2>/dev/null); then
-            set -- "$@" --api-fallback "$API_BIN"
-        fi
     fi
 
     TMUX_CONF=$(find_tmux_conf) || {
@@ -291,7 +636,7 @@ run_tmux_session() {
         exec "$APP_BIN" "$@"
     fi
 
-    # Recreate stale tmux sessions created by older versions (e.g. 1.0.0)
+    # Recreate stale tmux sessions created by older versions
     if [ "$FORCE_NEW" -eq 0 ] && tmux -L "$TMUX_SOCKET" has-session -t "$SESSION_NAME" 2>/dev/null; then
         sess_ver=$(tmux -L "$TMUX_SOCKET" show-environment -g N210_SESSION_VERSION 2>/dev/null || true)
         if [ "$sess_ver" != "N210_SESSION_VERSION=$N210_VERSION" ]; then
@@ -353,22 +698,21 @@ if [ "$INSIDE_TMUX" -eq 1 ]; then
     exit 0
 fi
 
+# Route to 50/50 Web Gemini + Terminal split when --web is requested OR CPU lacks pclmulqdq (Atom N450)
+if [ "$USE_WEB" -eq 1 ] || { [ "$USE_API" -eq 0 ] && [ "$USE_AGY" -eq 0 ] && [ "$OPT_NO_BROWSER" -eq 0 ] && ! cpu_supports_agy; }; then
+    run_web_split
+    exit 0
+fi
+
 # TTY fallback when $DISPLAY is unset
 if [ -z "${DISPLAY:-}" ]; then
     run_tmux_session
     exit 0
 fi
 
-# X11 launcher: prefer xterm -> stterm -> roxterm
+# X11 launcher for tmux modes (--agy or --api): prefer xterm -> stterm -> roxterm
 if command -v xterm >/dev/null 2>&1; then
-    FONT_OPT="DejaVu Sans Mono"
-    FONT_SZ="9"
-    if command -v fc-list >/dev/null 2>&1; then
-        if fc-list : family 2>/dev/null | grep -qi "^Terminus"; then
-            FONT_OPT="Terminus"
-            FONT_SZ="10"
-        fi
-    fi
+    detect_font
     exec xterm \
         -class N210Gemini \
         -name N210Gemini \
@@ -389,6 +733,5 @@ elif command -v stterm >/dev/null 2>&1; then
 elif command -v roxterm >/dev/null 2>&1; then
     exec roxterm --separate --hide-menubar --title="N210 Gemini" -e "$SELF_REAL" --inside-tmux "$@"
 else
-    # Last resort: run directly in current terminal if invoked from one
     run_tmux_session
 fi

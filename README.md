@@ -1,18 +1,16 @@
-# N210 Gemini v1.1.2
+# N210 Gemini v1.2.0
 
-50/50 `tmux`-спліт робочий простір для нетбука **Samsung N210** (Intel Atom N450, 2 GB RAM, 5400 RPM HDD, екран 1024×600, **antiX-26.1 / Debian 13 Trixie**, **IceWM 4.1.0**): ліворуч — **Google Gemini** (вхід через акаунт Google без API-ключа), праворуч — інтерактивний термінал `bash`.
+50/50 спліт робочий простір для нетбука **Samsung N210** (Intel Atom N450, 2 GB RAM, 5400 RPM HDD, екран 1024×600, **antiX-26.1 / Debian 13 Trixie**, **IceWM 4.1.0**): ліворуч — **Google Gemini** (вхід через пошту і пароль Google без API-ключа), праворуч — інтерактивний термінал `bash`.
 
-50/50 `tmux` split workspace tuned for Samsung N210 (Atom N450, 1024×600, antiX-26.1 / Debian 13, IceWM): Google Gemini Sign-In mode (no API key required) on the left + interactive `bash` on the right, with an ultra-lightweight 6 MB RAM native C11 `--api` mode.
+50/50 split workspace tuned for Samsung N210 (Atom N450, 1024×600, antiX-26.1 / Debian 13, IceWM): Google Account sign-in (`gemini.google.com` on Atom N450 / CPUs without `pclmulqdq`, or `agy` CLI on newer CPUs — zero API key prompts) on the left + interactive `bash` on the right.
 
 ---
 
-## Основний режим: Вхід через Google (без API-ключа) / Google Sign-In
+## Основний режим: Вхід через Google-пошту (без `API_KEY`)
 
-У **v1.1.2** режим за замовчуванням **не потребує `GEMINI_API_KEY`** — достатньо увійти через свій обліковий запис Google (пошта + пароль у браузері або за посиланням). При оновленні `install.sh` і `.deb` (`postinst`) автоматично прибирають старі копії з `/usr/local/bin` та завислі сесії `tmux`, а команда `n210-gemini` без `--api` автоматично запускає вхід через Google.
-
-Для авторизації використовується офіційний нативний **Google Antigravity CLI (`agy`)**:
-- **Чому `agy`, а не `@google/gemini-cli`?** 18 червня 2026 року Google припинив підтримку персонального входу через обліковий запис Google у `@google/gemini-cli` і переніс споживчу авторизацію Google до офіційного CLI **`agy`**.
-- **Чому це чудово для Samsung N210:** `agy` — це нативний клієнт, який **не потребує Node.js**, працює у легкій 63-колонковій лівій панелі `tmux` без навантаження на Atom N450.
+У **v1.2.0** програма **ніколи не запитує `GEMINI_API_KEY`** при звичайному запуску — ви входите лише своєю поштою та паролем Google:
+- **Чому на Samsung N210 (Intel Atom N450) більше не використовується `agy`?** Офіційний бінарник Google `agy` (362 МБ) вимагає інструкції процесора `pclmulqdq` (`go/sigill-fail-fast`) і падає з `Illegal instruction` на Atom N450. У **v1.2.0** програма автоматично перевіряє процесор: на Atom N450 (і за прапорцем `--web`) ліворуч (`512×574`) відкривається компактний безрамковий браузерний профіль **Google Gemini** (`https://gemini.google.com/app`, де вводиться ваша пошта і пароль Google), а праворуч (`512×574`) — легкий термінал `xterm` + `bash`.
+- На новіших процесорах із `pclmulqdq` також доступний термінальний режим `--agy` (`agy login`). При оновленні `install.sh` і `.deb` (`postinst`) автоматично прибирають старі копії з `/usr/local/bin`, оновлюють `~/.icewm/winoptions` і закривають застарілі сесії `tmux`.
 
 ### Перший запуск
 
