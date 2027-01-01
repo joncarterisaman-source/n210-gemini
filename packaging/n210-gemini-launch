@@ -7,7 +7,7 @@ if [ -n "${HOME:-}" ]; then
 fi
 export PATH
 
-N210_VERSION="1.5.2"
+N210_VERSION="1.6.0"
 SELF="$0"
 TMUX_SOCKET="${N210_TMUX_SOCKET:-n210-gemini}"
 SESSION_NAME="${N210_SESSION_NAME:-n210}"

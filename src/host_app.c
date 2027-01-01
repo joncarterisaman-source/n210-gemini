@@ -32,6 +32,7 @@ typedef enum {
 typedef struct {
     GtkWidget *win;
     GtkWidget *header_box;
+    GtkWidget *header_box2;
     GtkWidget *paned;
     GtkWidget *left_wrap;
     GtkWidget *right_wrap;
@@ -69,40 +70,52 @@ static const char *g_layout_labels[LAYOUT_COUNT] = {
     "62/38",
     "75/25",
     "35/65",
-    "ШІ/AI",
-    "Т/Term"
+    "ШІ / AI",
+    "Т / Term"
 };
 
 static const char *g_css_app =
     "window.n210-win { background-color: #0c0e12; color: #e6edf3; }\n"
     ".n210-hdr {\n"
     "  background-color: #161b22;\n"
+    "  border-bottom: 1px solid #21262d;\n"
+    "  padding: 3px 6px;\n"
+    "  min-height: 28px;\n"
+    "}\n"
+    ".n210-hdr2 {\n"
+    "  background-color: #11151b;\n"
     "  border-bottom: 1px solid #30363d;\n"
-    "  padding: 2px 3px;\n"
+    "  padding: 2px 6px 3px 6px;\n"
     "  min-height: 26px;\n"
     "}\n"
     ".n210-brand {\n"
     "  color: #00e5b0;\n"
     "  font-weight: bold;\n"
-    "  font-size: 11.5px;\n"
-    "  padding: 0 3px 0 1px;\n"
+    "  font-size: 13px;\n"
+    "  padding: 0 4px 0 1px;\n"
     "}\n"
     ".n210-lbl {\n"
-    "  color: #8b949e;\n"
+    "  color: #9da7b3;\n"
+    "  font-weight: bold;\n"
+    "  font-size: 12.5px;\n"
+    "  padding: 0 3px 0 1px;\n"
+    "}\n"
+    ".n210-hint {\n"
+    "  color: #7d8590;\n"
     "  font-weight: 600;\n"
-    "  font-size: 11px;\n"
+    "  font-size: 12px;\n"
     "  padding: 0 2px;\n"
     "}\n"
     ".n210-btn {\n"
     "  background: #21262d;\n"
-    "  color: #c9d1d9;\n"
-    "  border: 1px solid #30363d;\n"
-    "  border-radius: 3px;\n"
-    "  padding: 2px 4px;\n"
-    "  min-height: 20px;\n"
-    "  min-width: 14px;\n"
-    "  font-size: 11.5px;\n"
-    "  font-weight: 600;\n"
+    "  color: #e6edf3;\n"
+    "  border: 1px solid #3b434b;\n"
+    "  border-radius: 4px;\n"
+    "  padding: 3px 8px;\n"
+    "  min-height: 22px;\n"
+    "  min-width: 18px;\n"
+    "  font-size: 13px;\n"
+    "  font-weight: bold;\n"
     "  box-shadow: none;\n"
     "  text-shadow: none;\n"
     "}\n"
@@ -116,7 +129,7 @@ static const char *g_css_app =
     ".n210-btn-nav { color: #e6edf3; }\n"
     ".n210-btn-close { background: #2d1619; color: #ff7b72; border-color: #f85149; }\n"
     ".n210-btn-close:hover { background: #491e23; color: #ffffff; }\n"
-    ".n210-status { color: #8b949e; font-size: 11px; font-weight: bold; padding: 0 2px; }\n"
+    ".n210-status { color: #8b949e; font-size: 12px; font-weight: bold; padding: 0 4px; }\n"
     "paned > separator { background-color: #30363d; min-width: 2px; min-height: 2px; }\n"
     "dialog.n210-dlg { background-color: #161b22; color: #e6edf3; }\n"
     "dialog.n210-dlg label { color: #e6edf3; }\n"
@@ -127,11 +140,69 @@ static const char *g_gemini_light_css =
     "  scroll-behavior: auto !important;\n"
     "  backdrop-filter: none !important;\n"
     "  -webkit-backdrop-filter: none !important;\n"
+    "  box-shadow: none !important;\n"
+    "  text-shadow: none !important;\n"
     "}\n"
+    "video, lottie-player { display: none !important; }\n"
     ":root, html, body {\n"
     "  scrollbar-width: thin !important;\n"
     "  scrollbar-color: #30363d #0c0e12 !important;\n"
     "}\n";
+
+typedef struct {
+    WebKitUserContentFilterStore *store;
+    WebKitUserContentManager *ucm;
+} filter_ctx_t;
+
+static const char *g_fast_filter_json =
+    "["
+    "{\"trigger\":{\"url-filter\":\"^https?://([^/]+\\\\.)?google-analytics\\\\.com/\"},\"action\":{\"type\":\"block\"}},"
+    "{\"trigger\":{\"url-filter\":\"^https?://analytics\\\\.google\\\\.com/\"},\"action\":{\"type\":\"block\"}},"
+    "{\"trigger\":{\"url-filter\":\"^https?://([^/]+\\\\.)?googletagmanager\\\\.com/\"},\"action\":{\"type\":\"block\"}},"
+    "{\"trigger\":{\"url-filter\":\"^https?://([^/]+\\\\.)?googleadservices\\\\.com/\"},\"action\":{\"type\":\"block\"}},"
+    "{\"trigger\":{\"url-filter\":\"^https?://([^/]+\\\\.)?doubleclick\\\\.net/\"},\"action\":{\"type\":\"block\"}},"
+    "{\"trigger\":{\"url-filter\":\"^https?://([^/]+\\\\.)?googlesyndication\\\\.com/\"},\"action\":{\"type\":\"block\"}},"
+    "{\"trigger\":{\"url-filter\":\"^https?://play\\\\.google\\\\.com/log\"},\"action\":{\"type\":\"block\"}},"
+    "{\"trigger\":{\"url-filter\":\"^https?://www\\\\.google\\\\.com/measurement/\"},\"action\":{\"type\":\"block\"}},"
+    "{\"trigger\":{\"url-filter\":\"^https?://ogads-pa\\\\.clients6\\\\.google\\\\.com/\"},\"action\":{\"type\":\"block\"}}"
+    "]";
+
+static void on_filter_saved(GObject *src, GAsyncResult *res, gpointer data) {
+    filter_ctx_t *ctx = (filter_ctx_t *)data;
+    GError *err = NULL;
+    WebKitUserContentFilter *filter = webkit_user_content_filter_store_save_finish(
+        WEBKIT_USER_CONTENT_FILTER_STORE(src), res, &err
+    );
+    if (filter) {
+        webkit_user_content_manager_add_filter(ctx->ucm, filter);
+        webkit_user_content_filter_unref(filter);
+    } else if (err) {
+        g_clear_error(&err);
+    }
+    g_object_unref(ctx->store);
+    g_object_unref(ctx->ucm);
+    g_free(ctx);
+}
+
+static void on_filter_loaded(GObject *src, GAsyncResult *res, gpointer data) {
+    filter_ctx_t *ctx = (filter_ctx_t *)data;
+    GError *err = NULL;
+    WebKitUserContentFilter *filter = webkit_user_content_filter_store_load_finish(
+        WEBKIT_USER_CONTENT_FILTER_STORE(src), res, &err
+    );
+    if (filter) {
+        webkit_user_content_manager_add_filter(ctx->ucm, filter);
+        webkit_user_content_filter_unref(filter);
+        g_object_unref(ctx->store);
+        g_object_unref(ctx->ucm);
+        g_free(ctx);
+        return;
+    }
+    g_clear_error(&err);
+    GBytes *bytes = g_bytes_new_static(g_fast_filter_json, strlen(g_fast_filter_json));
+    webkit_user_content_filter_store_save(ctx->store, "n210_fast_v1", bytes, NULL, on_filter_saved, ctx);
+    g_bytes_unref(bytes);
+}
 
 static void mkdir_p(const char *path) {
     char tmp[PATH_MAX];
@@ -611,7 +682,7 @@ static void on_webview_load_changed(WebKitWebView *wv, WebKitLoadEvent ev, gpoin
     app_state_t *st = (app_state_t *)data;
     if (st->status_lbl && !st->status_timer_id) {
         if (ev == WEBKIT_LOAD_STARTED || ev == WEBKIT_LOAD_COMMITTED) {
-            gtk_label_set_markup(GTK_LABEL(st->status_lbl), "<span foreground='#f2cc60'>●</span>");
+            gtk_label_set_markup(GTK_LABEL(st->status_lbl), "<span foreground='#f2cc60'>⏳ Завант...</span>");
         } else if (ev == WEBKIT_LOAD_FINISHED) {
             gtk_label_set_markup(GTK_LABEL(st->status_lbl), "<span foreground='#00e5b0'>●</span>");
         }
@@ -950,18 +1021,18 @@ int main(int argc, char **argv) {
     GtkWidget *vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     gtk_container_add(GTK_CONTAINER(st.win), vbox);
 
-    /* Top unified header bar (Ukrainian first, then English) */
-    st.header_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 2);
+    /* Top unified 2-row header bar (Ukrainian first, then English, 13px bold, 6px gaps) */
+    st.header_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
     gtk_style_context_add_class(gtk_widget_get_style_context(st.header_box), "n210-hdr");
     gtk_box_pack_start(GTK_BOX(vbox), st.header_box, FALSE, FALSE, 0);
 
-    st.btn_gem = gtk_button_new_with_label("Джеміні/AI");
+    st.btn_gem = gtk_button_new_with_label("Джеміні / AI");
     gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_gem), "n210-btn");
     gtk_widget_set_can_focus(st.btn_gem, FALSE);
     g_signal_connect(st.btn_gem, "clicked", G_CALLBACK(on_btn_gem_clicked), &st);
     gtk_box_pack_start(GTK_BOX(st.header_box), st.btn_gem, FALSE, FALSE, 0);
 
-    st.btn_toggle = gtk_button_new_with_label("F12⇄");
+    st.btn_toggle = gtk_button_new_with_label("F12 ⇄");
     gtk_widget_set_tooltip_text(st.btn_toggle, "F12: Перемкнути фокус Джеміні ⇄ Термінал / Switch Pane");
     gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_toggle), "n210-btn");
     gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_toggle), "n210-btn-toggle");
@@ -969,13 +1040,13 @@ int main(int argc, char **argv) {
     g_signal_connect(st.btn_toggle, "clicked", G_CALLBACK(on_btn_toggle_clicked), &st);
     gtk_box_pack_start(GTK_BOX(st.header_box), st.btn_toggle, FALSE, FALSE, 0);
 
-    st.btn_term = gtk_button_new_with_label("Терм/Term");
+    st.btn_term = gtk_button_new_with_label("Термінал / Term");
     gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_term), "n210-btn");
     gtk_widget_set_can_focus(st.btn_term, FALSE);
     g_signal_connect(st.btn_term, "clicked", G_CALLBACK(on_btn_term_clicked), &st);
     gtk_box_pack_start(GTK_BOX(st.header_box), st.btn_term, FALSE, FALSE, 0);
 
-    st.btn_grab = gtk_button_new_with_label("F3→ШІ/Grab");
+    st.btn_grab = gtk_button_new_with_label("F3 Терм→ШІ / Grab");
     gtk_widget_set_tooltip_text(st.btn_grab, "F3: Перенести вивід терміналу в поле Джеміні / Send output to Gemini");
     gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_grab), "n210-btn");
     gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_grab), "n210-btn-grab");
@@ -983,31 +1054,25 @@ int main(int argc, char **argv) {
     g_signal_connect(st.btn_grab, "clicked", G_CALLBACK(on_btn_grab_clicked), &st);
     gtk_box_pack_start(GTK_BOX(st.header_box), st.btn_grab, FALSE, FALSE, 0);
 
-    GtkWidget *lbl_lay = gtk_label_new("F11:");
-    gtk_widget_set_tooltip_text(lbl_lay, "F11: Змінити макет / Switch Split Layout");
-    gtk_style_context_add_class(gtk_widget_get_style_context(lbl_lay), "n210-lbl");
-    gtk_box_pack_start(GTK_BOX(st.header_box), lbl_lay, FALSE, FALSE, 0);
-
-    for (int i = 0; i < LAYOUT_COUNT; i++) {
-        st.btn_layouts[i] = gtk_button_new_with_label(g_layout_labels[i]);
-        gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_layouts[i]), "n210-btn");
-        gtk_widget_set_can_focus(st.btn_layouts[i], FALSE);
-        g_signal_connect(st.btn_layouts[i], "clicked", G_CALLBACK(on_btn_layout_clicked), &st);
-        gtk_box_pack_start(GTK_BOX(st.header_box), st.btn_layouts[i], FALSE, FALSE, 0);
-    }
-
-    st.status_lbl = gtk_label_new("●");
+    st.status_lbl = gtk_label_new(NULL);
+    gtk_label_set_markup(GTK_LABEL(st.status_lbl), "<span foreground='#f2cc60'>⏳ Завант...</span>");
     gtk_label_set_xalign(GTK_LABEL(st.status_lbl), 0.0f);
     gtk_style_context_add_class(gtk_widget_get_style_context(st.status_lbl), "n210-status");
-    gtk_box_pack_start(GTK_BOX(st.header_box), st.status_lbl, TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(st.header_box), st.status_lbl, TRUE, TRUE, 4);
 
-    st.btn_help = gtk_button_new_with_label("F1?");
-    gtk_widget_set_tooltip_text(st.btn_help, "F1: Усі гарячі клавіші / Shortcuts Help");
-    gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_help), "n210-btn");
-    gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_help), "n210-btn-nav");
-    gtk_widget_set_can_focus(st.btn_help, FALSE);
-    g_signal_connect(st.btn_help, "clicked", G_CALLBACK(on_btn_help_clicked), &st);
-    gtk_box_pack_start(GTK_BOX(st.header_box), st.btn_help, FALSE, FALSE, 0);
+    st.btn_close = gtk_button_new_with_label("Закр / X");
+    gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_close), "n210-btn");
+    gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_close), "n210-btn-close");
+    gtk_widget_set_can_focus(st.btn_close, FALSE);
+    g_signal_connect(st.btn_close, "clicked", G_CALLBACK(on_btn_close_clicked), &st);
+    gtk_box_pack_end(GTK_BOX(st.header_box), st.btn_close, FALSE, FALSE, 0);
+
+    st.btn_reload = gtk_button_new_with_label("Онов / Reload");
+    gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_reload), "n210-btn");
+    gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_reload), "n210-btn-nav");
+    gtk_widget_set_can_focus(st.btn_reload, FALSE);
+    g_signal_connect(st.btn_reload, "clicked", G_CALLBACK(on_btn_reload_clicked), &st);
+    gtk_box_pack_end(GTK_BOX(st.header_box), st.btn_reload, FALSE, FALSE, 0);
 
     st.btn_back = gtk_button_new_with_label("←");
     gtk_widget_set_tooltip_text(st.btn_back, "Назад / Back");
@@ -1015,33 +1080,60 @@ int main(int argc, char **argv) {
     gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_back), "n210-btn-nav");
     gtk_widget_set_can_focus(st.btn_back, FALSE);
     g_signal_connect(st.btn_back, "clicked", G_CALLBACK(on_btn_back_clicked), &st);
-    gtk_box_pack_start(GTK_BOX(st.header_box), st.btn_back, FALSE, FALSE, 0);
+    gtk_box_pack_end(GTK_BOX(st.header_box), st.btn_back, FALSE, FALSE, 0);
 
-    st.btn_reload = gtk_button_new_with_label("Онов/Reload");
-    gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_reload), "n210-btn");
-    gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_reload), "n210-btn-nav");
-    gtk_widget_set_can_focus(st.btn_reload, FALSE);
-    g_signal_connect(st.btn_reload, "clicked", G_CALLBACK(on_btn_reload_clicked), &st);
-    gtk_box_pack_start(GTK_BOX(st.header_box), st.btn_reload, FALSE, FALSE, 0);
+    st.btn_help = gtk_button_new_with_label("F1 Довідка / ?");
+    gtk_widget_set_tooltip_text(st.btn_help, "F1: Усі гарячі клавіші / Shortcuts Help");
+    gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_help), "n210-btn");
+    gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_help), "n210-btn-nav");
+    gtk_widget_set_can_focus(st.btn_help, FALSE);
+    g_signal_connect(st.btn_help, "clicked", G_CALLBACK(on_btn_help_clicked), &st);
+    gtk_box_pack_end(GTK_BOX(st.header_box), st.btn_help, FALSE, FALSE, 0);
 
-    st.btn_close = gtk_button_new_with_label("Закр/X");
-    gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_close), "n210-btn");
-    gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_close), "n210-btn-close");
-    gtk_widget_set_can_focus(st.btn_close, FALSE);
-    g_signal_connect(st.btn_close, "clicked", G_CALLBACK(on_btn_close_clicked), &st);
-    gtk_box_pack_start(GTK_BOX(st.header_box), st.btn_close, FALSE, FALSE, 0);
+    /* Row 2: Layout presets with spacious gaps */
+    st.header_box2 = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+    gtk_style_context_add_class(gtk_widget_get_style_context(st.header_box2), "n210-hdr2");
+    gtk_box_pack_start(GTK_BOX(vbox), st.header_box2, FALSE, FALSE, 0);
+
+    GtkWidget *lbl_lay = gtk_label_new("Макет (F11) / Split:");
+    gtk_widget_set_tooltip_text(lbl_lay, "F11: Змінити макет / Switch Split Layout");
+    gtk_style_context_add_class(gtk_widget_get_style_context(lbl_lay), "n210-lbl");
+    gtk_box_pack_start(GTK_BOX(st.header_box2), lbl_lay, FALSE, FALSE, 0);
+
+    for (int i = 0; i < LAYOUT_COUNT; i++) {
+        st.btn_layouts[i] = gtk_button_new_with_label(g_layout_labels[i]);
+        gtk_style_context_add_class(gtk_widget_get_style_context(st.btn_layouts[i]), "n210-btn");
+        gtk_widget_set_can_focus(st.btn_layouts[i], FALSE);
+        g_signal_connect(st.btn_layouts[i], "clicked", G_CALLBACK(on_btn_layout_clicked), &st);
+        gtk_box_pack_start(GTK_BOX(st.header_box2), st.btn_layouts[i], FALSE, FALSE, 0);
+    }
+
+    GtkWidget *lbl_hint = gtk_label_new("Ctrl+C / Ctrl+V · F12 ⇄ · F3 ШІ");
+    gtk_style_context_add_class(gtk_widget_get_style_context(lbl_hint), "n210-hint");
+    gtk_box_pack_end(GTK_BOX(st.header_box2), lbl_hint, FALSE, FALSE, 2);
 
     /* Main split area: built-in WebKit browser (left) + built-in VTE terminal (right) */
     st.paned = gtk_paned_new(GTK_ORIENTATION_HORIZONTAL);
     gtk_box_pack_start(GTK_BOX(vbox), st.paned, TRUE, TRUE, 0);
 
-    /* Persistent WebKit storage for Google Sign-In */
-    char data_sub[PATH_MAX], cache_sub[PATH_MAX], cookie_file[PATH_MAX];
+    /* Persistent WebKit storage for Google Sign-In & disk cache */
+    char data_sub[PATH_MAX], cache_sub[PATH_MAX], filters_sub[PATH_MAX], cookie_file[PATH_MAX];
     snprintf(data_sub, sizeof(data_sub), "%s/data", st.data_dir);
     snprintf(cache_sub, sizeof(cache_sub), "%s/cache", st.data_dir);
+    snprintf(filters_sub, sizeof(filters_sub), "%s/filters", st.data_dir);
     snprintf(cookie_file, sizeof(cookie_file), "%s/cookies.sqlite", st.data_dir);
     mkdir_p(data_sub);
     mkdir_p(cache_sub);
+    mkdir_p(filters_sub);
+
+    /* Keep WebKitWebProcess within 2 GiB Atom N450 RAM budget */
+    WebKitMemoryPressureSettings *mps = webkit_memory_pressure_settings_new();
+    webkit_memory_pressure_settings_set_memory_limit(mps, 384);
+    webkit_memory_pressure_settings_set_kill_threshold(mps, 0.98);
+    webkit_memory_pressure_settings_set_strict_threshold(mps, 0.78);
+    webkit_memory_pressure_settings_set_conservative_threshold(mps, 0.55);
+    webkit_website_data_manager_set_memory_pressure_settings(mps);
+    webkit_memory_pressure_settings_free(mps);
 
     WebKitWebsiteDataManager *wdm = webkit_website_data_manager_new(
         "base-data-directory", data_sub,
@@ -1053,7 +1145,7 @@ int main(int argc, char **argv) {
     webkit_website_data_manager_set_persistent_credential_storage_enabled(wdm, TRUE);
 
     WebKitWebContext *wctx = webkit_web_context_new_with_website_data_manager(wdm);
-    webkit_web_context_set_cache_model(wctx, WEBKIT_CACHE_MODEL_DOCUMENT_BROWSER);
+    webkit_web_context_set_cache_model(wctx, WEBKIT_CACHE_MODEL_WEB_BROWSER);
 
     const char *langs[] = { "uk-UA", "uk", "en-US", "en", NULL };
     webkit_web_context_set_preferred_languages(wctx, langs);
@@ -1078,10 +1170,21 @@ int main(int argc, char **argv) {
     webkit_user_content_manager_add_style_sheet(ucm, sheet);
     webkit_user_style_sheet_unref(sheet);
 
+    WebKitUserContentFilterStore *fstore = webkit_user_content_filter_store_new(filters_sub);
+    filter_ctx_t *fctx = g_new0(filter_ctx_t, 1);
+    fctx->store = fstore;
+    fctx->ucm = g_object_ref(ucm);
+    webkit_user_content_filter_store_load(fstore, "n210_fast_v1", NULL, on_filter_loaded, fctx);
+
     WebKitSettings *wset = webkit_settings_new();
     webkit_settings_set_hardware_acceleration_policy(wset, WEBKIT_HARDWARE_ACCELERATION_POLICY_NEVER);
     webkit_settings_set_enable_smooth_scrolling(wset, FALSE);
     webkit_settings_set_enable_webgl(wset, FALSE);
+    webkit_settings_set_enable_media(wset, FALSE);
+    webkit_settings_set_enable_mediasource(wset, FALSE);
+    webkit_settings_set_enable_webaudio(wset, FALSE);
+    webkit_settings_set_enable_webrtc(wset, FALSE);
+    webkit_settings_set_enable_encrypted_media(wset, FALSE);
     webkit_settings_set_enable_developer_extras(wset, FALSE);
     webkit_settings_set_enable_page_cache(wset, FALSE);
     webkit_settings_set_enable_html5_local_storage(wset, TRUE);
@@ -1100,6 +1203,8 @@ int main(int argc, char **argv) {
         "settings", wset,
         NULL
     ));
+    GdkRGBA wv_bg = { 0.047, 0.055, 0.071, 1.0 };
+    webkit_web_view_set_background_color(st.webview, &wv_bg);
     webkit_web_view_set_zoom_level(st.webview, st.zoom_level);
 
     g_signal_connect(st.webview, "button-press-event", G_CALLBACK(on_webview_button_press), &st);
@@ -1139,6 +1244,9 @@ int main(int argc, char **argv) {
     gtk_widget_show_all(st.win);
     apply_layout(&st);
 
+    /* Start Gemini network/JS load immediately before spawning shell */
+    webkit_web_view_load_uri(st.webview, st.home_url);
+
     /* Spawn interactive shell inside built-in VTE */
     const char *vte_argv[] = { st.user_shell, "-i", NULL };
     vte_terminal_spawn_async(
@@ -1153,7 +1261,6 @@ int main(int argc, char **argv) {
         on_vte_spawn_cb, &st
     );
 
-    webkit_web_view_load_uri(st.webview, st.home_url);
     focus_active_pane(&st);
 
     gtk_main();
