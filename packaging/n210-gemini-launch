@@ -1,9 +1,15 @@
 #!/bin/sh
 set -eu
 
+PATH="/usr/local/bin:$PATH"
+if [ -n "${HOME:-}" ]; then
+    PATH="$HOME/.local/bin:$PATH"
+fi
+export PATH
+
 SELF="$0"
-TMUX_SOCKET="n210-gemini"
-SESSION_NAME="n210"
+TMUX_SOCKET="${N210_TMUX_SOCKET:-n210-gemini}"
+SESSION_NAME="${N210_SESSION_NAME:-n210}"
 
 resolve_self() {
     p="$SELF"
@@ -28,17 +34,43 @@ resolve_self() {
 SELF_REAL=$(resolve_self)
 SELF_DIR=$(CDPATH= cd -- "$(dirname -- "$SELF_REAL")" && pwd)
 
+print_help() {
+    cat <<'EOF'
+Використання: n210-gemini-launch [ОПЦІЇ]
+
+Запускає 50/50 tmux-спліт: Gemini (ліворуч) + bash (праворуч).
+За замовчуванням використовує вхід через акаунт Google (без API-ключа).
+
+Опції:
+  --login             Виконати вхід через Google (agy login)
+  --logout            Вийти з акаунту Google (agy logout)
+  --no-browser        Вхід за посиланням без браузера
+  -m, --model <id>    Вибрати модель Gemini
+  --api               Запустити легкий C11-клієнт з API-ключем (6 МБ RAM)
+  -k, --key-file <p>  Файл API-ключа (для режиму --api)
+  -a, --ascii         ASCII-рамки (для режиму --api)
+  --new               Перестворити tmux-сесію
+  -h, --help          Показати цю довідку
+EOF
+}
+
 find_bin() {
-    if [ -x "$SELF_DIR/n210-gemini" ]; then
-        printf '%s\n' "$SELF_DIR/n210-gemini"
-        return 0
-    fi
-    if command -v n210-gemini >/dev/null 2>&1; then
-        command -v n210-gemini
-        return 0
-    fi
-    if [ -x "$SELF_DIR/../n210-gemini" ]; then
-        printf '%s\n' "$SELF_DIR/../n210-gemini"
+    bin_name="${1:-n210-gemini-google}"
+    for d in \
+        "$SELF_DIR" \
+        "/usr/local/bin" \
+        "/usr/bin" \
+        "$SELF_DIR/packaging" \
+        "$SELF_DIR/../packaging" \
+        "$SELF_DIR/.."
+    do
+        if [ -x "$d/$bin_name" ]; then
+            printf '%s\n' "$d/$bin_name"
+            return 0
+        fi
+    done
+    if command -v "$bin_name" >/dev/null 2>&1; then
+        command -v "$bin_name"
         return 0
     fi
     return 1
@@ -60,17 +92,175 @@ find_tmux_conf() {
     return 1
 }
 
-run_tmux_session() {
-    FORCE_NEW=0
-    if [ "${1:-}" = "--new" ]; then
-        FORCE_NEW=1
-        shift
+FORCE_NEW=0
+USE_API=0
+OPT_LOGIN=0
+OPT_LOGOUT=0
+OPT_NO_BROWSER=0
+OPT_MODEL=""
+OPT_KEY_FILE=""
+OPT_ASCII=0
+HAS_MODE_FLAGS=0
+
+parse_args() {
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --new)
+                FORCE_NEW=1
+                shift
+                ;;
+            --api)
+                USE_API=1
+                HAS_MODE_FLAGS=1
+                shift
+                ;;
+            --login)
+                OPT_LOGIN=1
+                HAS_MODE_FLAGS=1
+                shift
+                ;;
+            --logout)
+                OPT_LOGOUT=1
+                HAS_MODE_FLAGS=1
+                shift
+                ;;
+            --no-browser)
+                OPT_NO_BROWSER=1
+                HAS_MODE_FLAGS=1
+                shift
+                ;;
+            -m|--model)
+                if [ $# -lt 2 ] || [ -z "$2" ]; then
+                    echo "Помилка: відсутній аргумент для $1" >&2
+                    exit 1
+                fi
+                OPT_MODEL="$2"
+                HAS_MODE_FLAGS=1
+                shift 2
+                ;;
+            --model=*)
+                OPT_MODEL="${1#--model=}"
+                if [ -z "$OPT_MODEL" ]; then
+                    echo "Помилка: порожнє значення для --model" >&2
+                    exit 1
+                fi
+                HAS_MODE_FLAGS=1
+                shift
+                ;;
+            -k|--key-file)
+                if [ $# -lt 2 ] || [ -z "$2" ]; then
+                    echo "Помилка: відсутній аргумент для $1" >&2
+                    exit 1
+                fi
+                OPT_KEY_FILE="$2"
+                HAS_MODE_FLAGS=1
+                shift 2
+                ;;
+            --key-file=*)
+                OPT_KEY_FILE="${1#--key-file=}"
+                if [ -z "$OPT_KEY_FILE" ]; then
+                    echo "Помилка: порожнє значення для --key-file" >&2
+                    exit 1
+                fi
+                HAS_MODE_FLAGS=1
+                shift
+                ;;
+            -a|--ascii)
+                OPT_ASCII=1
+                HAS_MODE_FLAGS=1
+                shift
+                ;;
+            -h|--help)
+                print_help
+                exit 0
+                ;;
+            *)
+                echo "Невідома опція: $1" >&2
+                exit 1
+                ;;
+        esac
+    done
+
+    if [ "$USE_API" -eq 1 ]; then
+        if [ "$OPT_LOGIN" -eq 1 ] || [ "$OPT_LOGOUT" -eq 1 ] || [ "$OPT_NO_BROWSER" -eq 1 ]; then
+            echo "Помилка: опції --login/--logout/--no-browser несумісні з --api." >&2
+            exit 1
+        fi
+    else
+        if [ -n "$OPT_KEY_FILE" ] || [ "$OPT_ASCII" -eq 1 ]; then
+            echo "Помилка: опції --key-file та --ascii доступні лише в режимі --api." >&2
+            exit 1
+        fi
+    fi
+}
+
+detect_term_size() {
+    COLS=128
+    ROWS=35
+    stty_out=""
+    if stty_out=$(stty size 2>/dev/null); then
+        :
+    elif stty_out=$(stty size </dev/tty 2>/dev/null); then
+        :
+    else
+        stty_out=""
     fi
 
-    APP_BIN=$(find_bin) || {
-        echo "Помилка: бінарний файл n210-gemini не знайдено." >&2
-        exit 1
-    }
+    if [ -n "$stty_out" ]; then
+        r=${stty_out%% *}
+        c=${stty_out#* }
+        case "$r" in ''|*[!0-9]*) r="" ;; esac
+        case "$c" in ''|*[!0-9]*) c="" ;; esac
+        if [ -n "$r" ] && [ -n "$c" ] && [ "$r" -gt 0 ] && [ "$c" -gt 0 ]; then
+            ROWS="$r"
+            COLS="$c"
+            return 0
+        fi
+    fi
+
+    if command -v tput >/dev/null 2>&1; then
+        c=$(tput cols 2>/dev/null || true)
+        r=$(tput lines 2>/dev/null || true)
+        case "$r" in ''|*[!0-9]*) r="" ;; esac
+        case "$c" in ''|*[!0-9]*) c="" ;; esac
+        if [ -n "$r" ] && [ -n "$c" ] && [ "$r" -gt 0 ] && [ "$c" -gt 0 ]; then
+            ROWS="$r"
+            COLS="$c"
+        fi
+    fi
+}
+
+run_tmux_session() {
+    unset TMUX || true
+
+    if [ "$HAS_MODE_FLAGS" -eq 1 ]; then
+        FORCE_NEW=1
+    fi
+
+    if [ "$USE_API" -eq 1 ]; then
+        APP_BIN=$(find_bin n210-gemini) || {
+            echo "Помилка: бінарний файл n210-gemini не знайдено." >&2
+            exit 1
+        }
+        set --
+        [ -n "$OPT_MODEL" ] && set -- "$@" --model "$OPT_MODEL"
+        [ -n "$OPT_KEY_FILE" ] && set -- "$@" --key-file "$OPT_KEY_FILE"
+        [ "$OPT_ASCII" -eq 1 ] && set -- "$@" --ascii
+    else
+        APP_BIN=$(find_bin n210-gemini-google) || {
+            echo "Помилка: скрипт n210-gemini-google не знайдено." >&2
+            exit 1
+        }
+        set --
+        [ "$OPT_LOGIN" -eq 1 ] && set -- "$@" --login
+        [ "$OPT_LOGOUT" -eq 1 ] && set -- "$@" --logout
+        [ "$OPT_NO_BROWSER" -eq 1 ] && set -- "$@" --no-browser
+        [ -n "$OPT_MODEL" ] && set -- "$@" --model "$OPT_MODEL"
+        if API_BIN=$(find_bin n210-gemini 2>/dev/null); then
+            set -- "$@" --api-fallback "$API_BIN"
+        fi
+    fi
+
     TMUX_CONF=$(find_tmux_conf) || {
         echo "Помилка: tmux.conf не знайдено." >&2
         exit 1
@@ -81,8 +271,9 @@ run_tmux_session() {
         exec "$APP_BIN" "$@"
     fi
 
-    # Attach to existing session unless --new was explicitly requested
+    # Attach to existing session unless --new or mode/action flags were given
     if [ "$FORCE_NEW" -eq 0 ] && tmux -L "$TMUX_SOCKET" has-session -t "$SESSION_NAME" 2>/dev/null; then
+        tmux -L "$TMUX_SOCKET" set-environment -g PATH "$PATH" >/dev/null 2>&1 || true
         tmux -L "$TMUX_SOCKET" attach-session -t "$SESSION_NAME" || true
         return 0
     fi
@@ -91,15 +282,22 @@ run_tmux_session() {
         tmux -L "$TMUX_SOCKET" kill-session -t "$SESSION_NAME" >/dev/null 2>&1 || true
     fi
 
-    # Start right pane (interactive bash with stty -ixon)
+    detect_term_size
+
+    # Start right pane (interactive bash with stty -ixon and exported PATH) at actual terminal size
     USER_SHELL="${SHELL:-/bin/bash}"
     tmux -L "$TMUX_SOCKET" -f "$TMUX_CONF" new-session -d -s "$SESSION_NAME" \
+        -x "$COLS" -y "$ROWS" \
+        -e "PATH=$PATH" \
         sh -c 'stty -ixon 2>/dev/null || true; exec "$1" -i' sh "$USER_SHELL"
+
+    tmux -L "$TMUX_SOCKET" set-environment -g PATH "$PATH" >/dev/null 2>&1 || true
 
     TERM_PANE_ID=$(tmux -L "$TMUX_SOCKET" display-message -p -t "${SESSION_NAME}:0.0" '#{pane_id}')
 
-    # Split horizontally before right pane -> left pane runs n210-gemini with N210_TERM_PANE
+    # Split horizontally before right pane -> left pane runs Google mode or n210-gemini
     tmux -L "$TMUX_SOCKET" split-window -h -b -l 50% -t "${SESSION_NAME}:0.0" \
+        -e "PATH=$PATH" \
         -e "N210_TERM_PANE=$TERM_PANE_ID" \
         -e "N210_TMUX_SOCKET=$TMUX_SOCKET" \
         sh -c 'app="$1"; sock="$2"; sess="$3"; shift 3; "$app" "$@"; rc=$?; tmux -L "$sock" kill-session -t "$sess" >/dev/null 2>&1 || true; exit $rc' \
@@ -112,15 +310,23 @@ run_tmux_session() {
     tmux -L "$TMUX_SOCKET" attach-session -t "$SESSION_NAME" || true
 }
 
+INSIDE_TMUX=0
 if [ "${1:-}" = "--inside-tmux" ]; then
+    INSIDE_TMUX=1
     shift
-    run_tmux_session "$@"
+fi
+
+# Validate all CLI arguments BEFORE spawning X11 terminal
+parse_args "$@"
+
+if [ "$INSIDE_TMUX" -eq 1 ]; then
+    run_tmux_session
     exit 0
 fi
 
 # TTY fallback when $DISPLAY is unset
 if [ -z "${DISPLAY:-}" ]; then
-    run_tmux_session "$@"
+    run_tmux_session
     exit 0
 fi
 
@@ -155,5 +361,5 @@ elif command -v roxterm >/dev/null 2>&1; then
     exec roxterm --separate --hide-menubar --title="N210 Gemini" -e "$SELF_REAL" --inside-tmux "$@"
 else
     # Last resort: run directly in current terminal if invoked from one
-    run_tmux_session "$@"
+    run_tmux_session
 fi

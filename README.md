@@ -1,18 +1,46 @@
-# N210 Gemini
+# N210 Gemini v1.1.0
 
-Надлегкий нативний C11 + `ncursesw` + `libcurl` клієнт для **Gemini v1 Interactions API** із вбудованим `tmux`-сплітом (ліворуч — чат з ШІ, праворуч — інтерактивний термінал), оптимізований спеціально для нетбука **Samsung N210** (Intel Atom N450, 2 GB RAM, 5400 RPM HDD, екран 1024×600, **antiX-26.1 / Debian 13 Trixie**, **IceWM 4.1.0**).
+50/50 `tmux`-спліт робочий простір для нетбука **Samsung N210** (Intel Atom N450, 2 GB RAM, 5400 RPM HDD, екран 1024×600, **antiX-26.1 / Debian 13 Trixie**, **IceWM 4.1.0**): ліворуч — **Google Gemini** (вхід через акаунт Google без API-ключа), праворуч — інтерактивний термінал `bash`.
 
-Ultra-lightweight native C11 Gemini v1 Interactions API TUI + `tmux` split workspace tuned for Samsung N210 (Atom N450, 1024×600, antiX-26.1 / Debian 13, IceWM).
+50/50 `tmux` split workspace tuned for Samsung N210 (Atom N450, 1024×600, antiX-26.1 / Debian 13, IceWM): Google Gemini Sign-In mode (no API key required) on the left + interactive `bash` on the right, with an ultra-lightweight 6 MB RAM native C11 `--api` mode.
 
 ---
 
-## Особливості / Highlights
+## Основний режим: Вхід через Google (без API-ключа) / Google Sign-In
 
-- **Нульове навантаження в простої (0% CPU idle):** однопотоковий цикл `poll()` + `curl_multi` + self-pipe (`SIGWINCH`/`SIGINT`/`SIGTERM`), оновлення екрана коалесцуються до 40 мс (~25 FPS), кеш перенесених рядків оновлюється за `O(1)` під час стрімінгу.
-- **Мінімум записів на HDD:** історія зберігається лише після завершення відповіді, а не на кожен токен.
-- **Повна підтримка української мови (UTF-8):** коректне перенесення слів і позиціонування курсора через `wcwidth()` + `wget_wch()`.
-- **Безпечний міст до терміналу (`tmux` без шелу):** `fork`/`execvp`, перевірка активної програми в правій панелі (блокує `/send` та `/run`, якщо запущено `vim`, `htop`, `mc`, `ssh`), санітаризація ANSI/C0/ESC/DEL/переносів рядка.
-- **Захист API-ключа:** `prctl(PR_SET_DUMPABLE, 0)`, файл `~/.config/n210-gemini/api_key` з правами `0700`/`0600` і атомарним записом.
+У **v1.1.0** режим за замовчуванням **не потребує `GEMINI_API_KEY`** — достатньо увійти через свій обліковий запис Google (пошта + пароль у браузері або за посиланням).
+
+Для авторизації використовується офіційний нативний **Google Antigravity CLI (`agy`)**:
+- **Чому `agy`, а не `@google/gemini-cli`?** 18 червня 2026 року Google припинив підтримку персонального входу через обліковий запис Google у `@google/gemini-cli` і переніс споживчу авторизацію Google до офіційного CLI **`agy`**.
+- **Чому це чудово для Samsung N210:** `agy` — це нативний клієнт, який **не потребує Node.js**, працює у легкій 63-колонковій лівій панелі `tmux` без навантаження на Atom N450.
+
+### Перший запуск
+
+1. Запустіть **N210 Gemini** з меню IceWM або виконайте в терміналі:
+   ```bash
+   n210-gemini-launch
+   ```
+2. Якщо ви ще не увійшли в акаунт, з'явиться компактне меню українською мовою:
+   - `[Enter / 1]` **Увійти через Google у браузері (пошта + пароль)** — відкриє сторінку входу Google (`agy login`).
+   - `[2]` **Вхід за посиланням (якщо браузер не відкрився)** — текстове посилання для TTY / копіювання (`agy login --no-browser`).
+   - `[3]` **Режим з API-ключем (6 МБ RAM)** — перехід у нативний C11-клієнт `n210-gemini`.
+   - `[q]` **Вийти**.
+3. Після першого входу наступні запуски одразу відкривають `agy --model gemini-helium --no-server` у лівій панелі поруч із `bash` у правій панелі.
+4. Натисніть `F12` або `Ctrl+\`, щоб миттєво перемикати фокус **Чат ⇄ Термінал**.
+
+### Параметри `n210-gemini-launch`
+
+```text
+n210-gemini-launch [ОПЦІЇ]
+  --login             Примусово виконати вхід у Google (agy login)
+  --logout            Вийти з акаунту Google (agy logout)
+  --no-browser        Вхід за посиланням без браузера
+  -m, --model <id>    Модель Gemini (за замовчуванням gemini-helium)
+  --new               Перестворити tmux-сесію
+  --api               Запустити ультралегкий C11-клієнт з API-ключем (6 МБ RAM)
+  -k, --key-file <p>  Файл API-ключа (разом з --api)
+  -a, --ascii         ASCII-рамки (разом з --api)
+```
 
 ---
 
@@ -23,33 +51,48 @@ chmod +x install.sh
 ./install.sh
 ```
 
+Скрипт автоматично:
+1. Перевірить та встановить системні залежності (`tmux`, `libncurses-dev`, `libcurl4-openssl-dev`, `xterm`, `make`, `gcc`, `pkg-config`, `curl`).
+2. Збере нативний C11-клієнт `n210-gemini` (з `-march=bonnell -mtune=bonnell` на Intel Atom).
+3. Встановить `n210-gemini`, `n210-gemini-google`, `n210-gemini-launch`, конфігурацію `tmux.conf`, ярлик `.desktop` та правила безрамкового вікна IceWM (`1024x574`).
+4. Встановить офіційний `agy` для вашого користувача через `https://antigravity.google/cli/install.sh` (для офлайн-встановлення або CI використовуйте `./install.sh --skip-agy`).
+
 Або вручну / Manual build:
 
 ```bash
-sudo apt install tmux libncurses-dev libcurl4-openssl-dev xterm make gcc pkg-config
+sudo apt install tmux libncurses-dev libcurl4-openssl-dev xterm make gcc pkg-config curl
 make BONNELL=1        # на Samsung N210 (Atom N450)
 make test
 make strip
 sudo make install
-```
-
-Запуск із меню IceWM (**N210 Gemini**) або з терміналу / TTY:
-
-```bash
-n210-gemini-launch
+curl -fsSL https://antigravity.google/cli/install.sh | bash
 ```
 
 ---
 
-## Налаштування API-ключа / API Key
+## Розширений режим: Ультралегкий C11-клієнт з API-ключем (`--api`, ~6 МБ RAM)
 
-1. При першому запуску відкриється вбудоване вікно введення `GEMINI_API_KEY` (введення маскується `*`, ключ зберігається в `~/.config/n210-gemini/api_key` з правами `0600`).
+Якщо вам потрібен максимально мінімалістичний режим (~6 МБ RAM, 74 КБ бінарний файл, 0% CPU idle) або робота через `GEMINI_API_KEY` (Gemini v1 Interactions API), запустіть:
+
+```bash
+n210-gemini-launch --api
+```
+
+### Особливості режиму `--api`
+
+- **Нульове навантаження в простої (0% CPU idle):** однопотоковий цикл `poll()` + `curl_multi` + self-pipe (`SIGWINCH`/`SIGINT`/`SIGTERM`), оновлення екрана коалесцуються до 40 мс (~25 FPS), кеш перенесених рядків оновлюється за `O(1)` під час стрімінгу.
+- **Мінімум записів на HDD:** історія зберігається лише після завершення відповіді, а не на кожен токен.
+- **Повна підтримка української мови (UTF-8):** коректне перенесення слів і позиціонування курсора через `wcwidth()` + `wget_wch()`.
+- **Безпечний міст до терміналу (`tmux` без шелу):** `fork`/`execvp`, перевірка активної програми в правій панелі (блокує `/send` та `/run`, якщо запущено `vim`, `htop`, `mc`, `ssh`), санітаризація ANSI/C0/ESC/DEL/переносів рядка.
+- **Захист API-ключа:** `prctl(PR_SET_DUMPABLE, 0)`, файл `~/.config/n210-gemini/api_key` з правами `0700`/`0600` і атомарним записом.
+
+### Налаштування API-ключа (для режиму `--api`)
+
+1. При першому запуску `--api` відкриється вбудоване вікно введення `GEMINI_API_KEY` (введення маскується `*`, ключ зберігається в `~/.config/n210-gemini/api_key` з правами `0600`).
 2. Або передайте ключ через змінну оточення `GEMINI_API_KEY` чи прапорець `--key-file <шлях>`.
 3. Для кастомного endpoint використовуйте `N210_GEMINI_URL` (за замовчуванням `https://generativelanguage.googleapis.com/v1/interactions`).
 
----
-
-## Гарячі клавіші / Keybindings
+### Гарячі клавіші режиму `--api`
 
 | Клавіша | Дія |
 | --- | --- |
@@ -61,15 +104,13 @@ n210-gemini-launch
 | `F6` | `/send` — вставити останній блок коду в термінал (без Enter) |
 | `F7` | Ввести / змінити `GEMINI_API_KEY` |
 | `F10` | Вихід |
-| `F12` або `Ctrl+\` | Перемкнути фокус **Чат ⇄ Термінал** |
+| `F12` або `Ctrl+\` | Перемкнути фокус **Чат ⇄ Термінал** (працює в обох режимах!) |
 | `Alt+↑/↓` / `PgUp/PgDn` | Прокрутка чату |
 | `Enter` | Надіслати повідомлення або команду |
 | `Alt+Enter` / `Ctrl+J` | Новий рядок у полі вводу |
 | `Esc` | Зупинити генерацію / закрити вікно / скасувати `/run` |
 
----
-
-## Слеш-команди / Slash Commands
+### Слеш-команди режиму `--api`
 
 - `/model [helium|neon|carbon|3.5-lite]` — вибір моделі
 - `/grab [N]` — захопити останні `N` рядків (до 12 КБ) з правого терміналу та прикріпити до наступного запиту
@@ -81,9 +122,7 @@ n210-gemini-launch
 - `/key` — змінити API-ключ
 - `/quit` — вийти
 
----
-
-## Параметри CLI
+### Прямий запуск C11-бінарника
 
 ```text
 n210-gemini [--model <name>] [--key-file <path>] [--ascii] [--help] [--version]

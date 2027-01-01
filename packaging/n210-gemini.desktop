@@ -2,8 +2,8 @@
 Type=Application
 Name=N210 Gemini
 Name[uk]=N210 Gemini (AI Термінал)
-Comment=Lightweight Gemini AI + Terminal split workspace for Samsung N210
-Comment[uk]=Легкий спліт-термінал з Gemini AI для Samsung N210 / antiX
+Comment=50/50 Google Gemini (Google Sign-In, no API key) + Terminal split for Samsung N210
+Comment[uk]=50/50 Google Gemini (вхід через акаунт) + Термінал для Samsung N210 / antiX
 Exec=/usr/local/bin/n210-gemini-launch
 Icon=utilities-terminal
 Terminal=false

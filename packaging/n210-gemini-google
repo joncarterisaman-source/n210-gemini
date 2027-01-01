@@ -1,0 +1,331 @@
+#!/bin/sh
+set -eu
+
+PATH="/usr/local/bin:$PATH"
+if [ -n "${HOME:-}" ]; then
+    PATH="$HOME/.local/bin:$PATH"
+fi
+export PATH
+
+SELF_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+
+FORCE_LOGIN=0
+FORCE_LOGOUT=0
+NO_BROWSER=0
+MODEL="gemini-helium"
+API_FALLBACK=""
+
+print_help() {
+    cat <<'EOF'
+Використання: n210-gemini-google [ОПЦІЇ]
+
+Опції:
+  --login                Виконати вхід у Google (agy login)
+  --logout               Вийти з акаунту Google (agy logout)
+  --no-browser           Вхід за посиланням без браузера
+  --model <id>           Модель Gemini (за замовч. gemini-helium)
+  --api-fallback <cmd>   Команда/шлях для режиму з API-ключем
+  -h, --help             Показати цю довідку
+EOF
+}
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --login)
+            FORCE_LOGIN=1
+            shift
+            ;;
+        --logout)
+            FORCE_LOGOUT=1
+            shift
+            ;;
+        --no-browser)
+            NO_BROWSER=1
+            shift
+            ;;
+        --model)
+            if [ $# -lt 2 ] || [ -z "$2" ]; then
+                echo "Помилка: відсутній аргумент для --model" >&2
+                exit 1
+            fi
+            MODEL="$2"
+            shift 2
+            ;;
+        --model=*)
+            MODEL="${1#--model=}"
+            if [ -z "$MODEL" ]; then
+                echo "Помилка: порожнє значення для --model" >&2
+                exit 1
+            fi
+            shift
+            ;;
+        --api-fallback)
+            if [ $# -lt 2 ] || [ -z "$2" ]; then
+                echo "Помилка: відсутній аргумент для --api-fallback" >&2
+                exit 1
+            fi
+            API_FALLBACK="$2"
+            shift 2
+            ;;
+        --api-fallback=*)
+            API_FALLBACK="${1#--api-fallback=}"
+            shift
+            ;;
+        -h|--help)
+            print_help
+            exit 0
+            ;;
+        *)
+            echo "Невідома опція: $1" >&2
+            exit 1
+            ;;
+    esac
+done
+
+clear_screen() {
+    clear 2>/dev/null || printf '\033[H\033[2J'
+}
+
+resolve_api_fallback() {
+    if [ -n "$API_FALLBACK" ]; then
+        if [ -x "$API_FALLBACK" ]; then
+            printf '%s\n' "$API_FALLBACK"
+            return 0
+        fi
+        if command -v "$API_FALLBACK" >/dev/null 2>&1; then
+            command -v "$API_FALLBACK"
+            return 0
+        fi
+    fi
+
+    for cand in \
+        "$SELF_DIR/n210-gemini" \
+        "/usr/local/bin/n210-gemini" \
+        "/usr/bin/n210-gemini" \
+        "$SELF_DIR/../n210-gemini"
+    do
+        if [ -x "$cand" ]; then
+            printf '%s\n' "$cand"
+            return 0
+        fi
+    done
+
+    if command -v n210-gemini >/dev/null 2>&1; then
+        command -v n210-gemini
+        return 0
+    fi
+    return 1
+}
+
+has_api_fallback() {
+    resolve_api_fallback >/dev/null 2>&1
+}
+
+launch_api_fallback() {
+    if fb=$(resolve_api_fallback); then
+        clear_screen
+        if [ -n "$MODEL" ]; then
+            exec "$fb" --model "$MODEL"
+        else
+            exec "$fb"
+        fi
+    fi
+    echo "Помилка: n210-gemini для API-режиму не знайдено." >&2
+    exit 1
+}
+
+launch_agy() {
+    while true; do
+        clear_screen
+        rc=0
+        agy --model "$MODEL" --no-server || rc=$?
+        if [ "$rc" -eq 0 ]; then
+            exit 0
+        fi
+        printf '\nПомилка: agy завершився з кодом %s.\n\n' "$rc"
+        printf '  [Enter] Повторити\n'
+        if has_api_fallback; then
+            printf '  [3]     API-ключ\n'
+        fi
+        printf '  [q]     Вийти\n\n'
+        printf 'Ваш вибір [Enter]: '
+        while true; do
+            IFS= read -r choice || exit 0
+            case "$choice" in
+                ""|1)
+                    break
+                    ;;
+                3)
+                    if has_api_fallback; then
+                        launch_api_fallback
+                    fi
+                    printf 'Ваш вибір [Enter]: '
+                    ;;
+                q|Q)
+                    exit 0
+                    ;;
+                *)
+                    printf 'Ваш вибір [Enter]: '
+                    ;;
+            esac
+        done
+    done
+}
+
+do_agy_login() {
+    mode="${1:-browser}"
+    rc=0
+    if [ "$mode" = "no-browser" ]; then
+        printf '\nЗапуск входу за посиланням...\n'
+        agy login --no-browser || rc=$?
+    else
+        printf '\nЗапуск входу через Google у браузері...\n'
+        agy login || rc=$?
+    fi
+
+    if [ "$rc" -ne 0 ]; then
+        printf '\nПомилка входу (код %s).\n' "$rc"
+        printf 'Натисніть Enter для повернення до меню...'
+        IFS= read -r _ || exit 0
+        return 1
+    fi
+
+    if ! agy login --status >/dev/null 2>&1; then
+        printf '\nВхід не завершено або сесія не активна.\n'
+        printf 'Натисніть Enter для повернення до меню...'
+        IFS= read -r _ || exit 0
+        return 1
+    fi
+
+    return 0
+}
+
+install_agy_prompt() {
+    while ! command -v agy >/dev/null 2>&1; do
+        clear_screen
+        printf '==========================================================\n'
+        printf '  N210 Gemini — Вхід через Google\n'
+        printf '==========================================================\n\n'
+        printf '  Не знайдено Google Antigravity CLI (agy).\n'
+        printf '  Він потрібен для входу без API-ключа.\n\n'
+        printf '  [Enter] Встановити офіційний Google Antigravity CLI\n'
+        printf '          (agy)\n'
+        if has_api_fallback; then
+            printf '  [3]     Перейти в легкий режим з API-ключем\n'
+        fi
+        printf '  [q]     Вийти\n\n'
+        printf 'Вибір [Enter]: '
+        IFS= read -r choice || exit 0
+        case "$choice" in
+            ""|1)
+                printf '\nЗавантаження та встановлення agy...\n'
+                if command -v curl >/dev/null 2>&1 && command -v bash >/dev/null 2>&1; then
+                    tmp=$(mktemp "${TMPDIR:-/tmp}/agy_install.XXXXXX") || tmp=""
+                    if [ -n "$tmp" ]; then
+                        if curl -fsSL https://antigravity.google/cli/install.sh -o "$tmp" && bash "$tmp"; then
+                            rm -f "$tmp"
+                            PATH="/usr/local/bin:$PATH"
+                            if [ -n "${HOME:-}" ]; then
+                                PATH="$HOME/.local/bin:$PATH"
+                            fi
+                            export PATH
+                            if command -v agy >/dev/null 2>&1; then
+                                break
+                            fi
+                            printf '\nagy встановлено, але не знайдено в PATH.\n'
+                        else
+                            rm -f "$tmp"
+                            printf '\nПомилка встановлення agy. Перевірте мережу.\n'
+                        fi
+                    else
+                        printf '\nПомилка створення тимчасового файлу.\n'
+                    fi
+                else
+                    printf '\nПотрібні curl і bash для встановлення agy.\n'
+                fi
+                printf 'Натисніть Enter для повернення...'
+                IFS= read -r _ || exit 0
+                ;;
+            3)
+                if has_api_fallback; then
+                    launch_api_fallback
+                fi
+                ;;
+            q|Q)
+                exit 0
+                ;;
+            *)
+                ;;
+        esac
+    done
+}
+
+if ! command -v agy >/dev/null 2>&1; then
+    install_agy_prompt
+fi
+
+if [ "$FORCE_LOGOUT" -eq 1 ]; then
+    agy logout || true
+    if [ "$FORCE_LOGIN" -eq 0 ]; then
+        exit 0
+    fi
+fi
+
+if [ "$FORCE_LOGIN" -eq 1 ]; then
+    login_mode="browser"
+    [ "$NO_BROWSER" -eq 1 ] && login_mode="no-browser"
+    if do_agy_login "$login_mode"; then
+        launch_agy
+    fi
+else
+    if agy login --status >/dev/null 2>&1; then
+        launch_agy
+    fi
+
+    if [ "$NO_BROWSER" -eq 1 ]; then
+        if do_agy_login "no-browser"; then
+            launch_agy
+        fi
+    fi
+fi
+
+while true; do
+    clear_screen
+    printf '==========================================================\n'
+    printf '  N210 Gemini v1.1.0 — Вхід через Google\n'
+    printf '==========================================================\n\n'
+    printf '  Оберіть спосіб входу (API-ключ не потрібен):\n\n'
+    printf '  [Enter / 1] Увійти через Google у браузері\n'
+    printf '              (пошта + пароль)\n'
+    printf '  [2]         Вхід за посиланням\n'
+    printf '              (якщо браузер не відкрився)\n'
+    if has_api_fallback; then
+        printf '  [3]         Режим з API-ключем (6 МБ RAM)\n'
+    fi
+    printf '  [q]         Вийти\n\n'
+    printf '  Підказка: F12 — перемкнути фокус Чат <-> Термінал\n\n'
+    printf 'Ваш вибір [1]: '
+    IFS= read -r choice || exit 0
+    case "$choice" in
+        ""|1)
+            if do_agy_login "browser"; then
+                launch_agy
+            fi
+            ;;
+        2)
+            if do_agy_login "no-browser"; then
+                launch_agy
+            fi
+            ;;
+        3)
+            if has_api_fallback; then
+                launch_api_fallback
+            fi
+            ;;
+        q|Q)
+            exit 0
+            ;;
+        *)
+            ;;
+    esac
+done

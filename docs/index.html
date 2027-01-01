@@ -6,14 +6,14 @@
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#f4f6f9" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)">
-  <meta name="description" content="n210-gemini — надлегкий нативний 50/50 спліт-чат Gemini та bash-термінал для старого заліза (Samsung N210, Intel Atom N450, antiX-26.1 / Debian 13, 1024×600).">
+  <meta name="description" content="n210-gemini v1.1.0 — надлегкий 50/50 спліт Gemini + bash-термінал для Samsung N210 (antiX-26.1 / Debian 13). Вхід через Google без API-ключа (agy, без Node.js) та C11-режим --api (6 МБ RAM).">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="n210-gemini — Надлегкий Gemini + Термінал 50/50">
-  <meta property="og:description" content="Нативний клієнт на C11 (~74 КБ, 6.1 МБ RAM) замість важких браузерів і Electron. Ліворуч — чат Gemini, праворуч — живий bash у tmux.">
+  <meta property="og:title" content="n210-gemini v1.1.0 — Gemini (без API-ключа) + Термінал 50/50">
+  <meta property="og:description" content="Вхід через Google (пошта + пароль, без API-ключа) через нативний agy або ультралегкий C11-режим --api (6 МБ RAM). Ліворуч — Gemini, праворуч — bash у tmux.">
   <meta property="og:url" content="https://joncarterisaman-source.github.io/n210-gemini/">
   <meta name="twitter:card" content="summary">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1117'/%3E%3Crect x='3' y='5' width='12' height='22' rx='2' fill='%2300e5b0'/%3E%3Crect x='17' y='5' width='12' height='22' rx='2' fill='%231f2733' stroke='%235cc8ff' stroke-width='1.5'/%3E%3C/svg%3E">
-  <title>n210-gemini — Надлегкий Gemini + Термінал для Samsung N210</title>
+  <title>n210-gemini v1.1.0 — Gemini без API-ключа + Термінал 50/50 для Samsung N210</title>
   <style>
     :root {
       --bg-light: #f4f6f9;
@@ -621,34 +621,35 @@
   <main class="container">
     <section class="hero">
       <div class="hero-inner">
-        <span class="chip">Samsung N210 · Intel Atom N450 · antiX-26.1 / IceWM · 1024×600</span>
+        <span class="chip">v1.1.0 · Samsung N210 · Intel Atom N450 · antiX-26.1 / IceWM · 1024×600</span>
         <h1 id="hero-title">Надлегкий Gemini + Термінал 50/50</h1>
         <p class="hero-lead">
-          Нативний клієнт на чистому C11 (~74 КБ) замість важких браузерів і Electron.
-          Ліва половина екрана — потоковий чат Gemini, права — живий <code>bash</code> у <code>tmux</code> із миттєвим обміном командами.
+          <strong>Без ключа API</strong>: при першому запуску натискаєте <kbd>Enter</kbd>, і відкривається стандартний вхід
+          <strong>Google у браузері (пошта + пароль)</strong> через офіційний Google Antigravity CLI (<code>agy</code>, без Node.js!).
+          Ліва половина екрана — Gemini (<code>agy</code>), права — живий <code>bash</code> у <code>tmux</code> (<kbd>F12</kbd> або <kbd>Ctrl+\</kbd> перемикає панелі).
         </p>
 
         <div class="download-center">
           <a
             class="btn-download"
-            href="./downloads/n210-gemini-1.0.0.tar.gz"
-            download="n210-gemini-1.0.0.tar.gz"
+            href="./downloads/n210-gemini-1.1.0.tar.gz"
+            download="n210-gemini-1.1.0.tar.gz"
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
               <polyline points="7 10 12 15 17 10"/>
               <line x1="12" y1="15" x2="12" y2="3"/>
             </svg>
-            Завантажити (tar.gz · 62 КБ)
+            Завантажити (tar.gz · 74 КБ)
           </a>
 
           <div class="secondary-links">
             <a
               class="btn-secondary"
-              href="./downloads/n210-gemini_1.0.0_amd64.deb"
-              download="n210-gemini_1.0.0_amd64.deb"
+              href="./downloads/n210-gemini_1.1.0_amd64.deb"
+              download="n210-gemini_1.1.0_amd64.deb"
             >
-              Пакет .deb (34 КБ · 64-bit amd64)
+              Пакет .deb (37 КБ · 64-bit amd64)
             </a>
             <a
               class="btn-secondary"
@@ -660,7 +661,7 @@
         </div>
 
         <div class="install-box">
-          <code id="install-cmd">curl -sLO https://raw.githubusercontent.com/joncarterisaman-source/n210-gemini/main/docs/downloads/n210-gemini-1.0.0.tar.gz &amp;&amp; tar -xzf n210-gemini-1.0.0.tar.gz &amp;&amp; cd n210-gemini-1.0.0 &amp;&amp; ./install.sh</code>
+          <code id="install-cmd">curl -sLO https://raw.githubusercontent.com/joncarterisaman-source/n210-gemini/main/docs/downloads/n210-gemini-1.1.0.tar.gz &amp;&amp; tar -xzf n210-gemini-1.1.0.tar.gz &amp;&amp; cd n210-gemini-1.1.0 &amp;&amp; ./install.sh</code>
           <button type="button" class="copy-btn" id="copy-btn">Копіювати</button>
           <span class="visually-hidden" id="copy-status" role="status" aria-live="polite"></span>
         </div>
@@ -669,12 +670,12 @@
           <summary>Контрольні суми SHA-256 (перевірка завантажених файлів)</summary>
           <div class="checksums-body">
             <p>
-              <code>n210-gemini-1.0.0.tar.gz</code>:<br>
-              <code>8adbff3af4658aa508d1fd0196fba679db4893d6367c3025d4dd25721dc441c9</code>
+              <code>n210-gemini-1.1.0.tar.gz</code>:<br>
+              <code>06869087acc0cfe22ef44eb40089c3c260a04a5bdf7b0b7ece5aeece52ad096d</code>
             </p>
             <p>
-              <code>n210-gemini_1.0.0_amd64.deb</code>:<br>
-              <code>d3dc637b629cd01a780609eddd9cacc9c8323776e5c163e3e1bf8b969bbd8174</code>
+              <code>n210-gemini_1.1.0_amd64.deb</code>:<br>
+              <code>2944c138e4f7c46a2cb1801536987bf5cb82ed76b40923b3b44f2620a40b1a14</code>
             </p>
             <p>
               <a href="./downloads/SHA256SUMS">Завантажити SHA256SUMS</a> ·
@@ -692,16 +693,21 @@
           <h3>На Samsung N210 (antiX-26.1 / Debian 13)</h3>
           <ul>
             <li>
-              <strong>Варіант A (<code>.tar.gz</code>, 32-bit і 64-bit)</strong> — збереться під Atom N450 через <code>gcc</code>:<br>
-              <code>tar -xzf n210-gemini-1.0.0.tar.gz &amp;&amp; cd n210-gemini-1.0.0 &amp;&amp; ./install.sh</code>
+              <strong>Варіант A (<code>.tar.gz</code>, 32-bit і 64-bit)</strong> — збереться під Atom N450 через <code>gcc</code> і встановить <code>agy</code>:<br>
+              <code>tar -xzf n210-gemini-1.1.0.tar.gz &amp;&amp; cd n210-gemini-1.1.0 &amp;&amp; ./install.sh</code>
             </li>
             <li>
               <strong>Варіант B (<code>.deb</code>, лише 64-bit <code>amd64</code>)</strong>:<br>
-              <code>sudo apt update &amp;&amp; sudo apt install -y ./n210-gemini_1.0.0_amd64.deb</code>
+              <code>sudo apt update &amp;&amp; sudo apt install -y ./n210-gemini_1.1.0_amd64.deb</code>
             </li>
             <li>
-              <strong>Запуск</strong>: команда <code>n210-gemini-launch</code> (або з меню IceWM), далі <kbd>F7</kbd>, щоб вставити безкоштовний ключ із
-              <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">aistudio.google.com/apikey</a>.
+              <strong>Вхід через Google (без API-ключа)</strong>: запустіть <code>n210-gemini-launch</code> (або з меню IceWM) і натисніть <kbd>Enter</kbd> — відкриється стандартна сторінка входу Google (пошта + пароль) через офіційний <code>agy</code> (без Node.js).
+            </li>
+            <li>
+              <strong>Якщо браузер не відкрився автоматично</strong> (наприклад, мінімальний <code>antiX</code>): оберіть пункт <code>[2]</code> — вхід за посиланням і кодом (<code>agy login --no-browser</code>).
+            </li>
+            <li>
+              <strong>Режим з API-ключем (6 МБ RAM)</strong>: пункт <code>[3]</code> або <code>n210-gemini-launch --api</code> — ультралегкий нативний C11-режим для тих, хто захоче використовувати <code>GEMINI_API_KEY</code>.
             </li>
           </ul>
         </article>
@@ -709,10 +715,13 @@
         <article class="guide-card">
           <h3>Якщо завантажуєте з телефону</h3>
           <p>
-            Найпростіше — запустіть команду <code>curl</code> вище прямо в терміналі нетбука: вона сама завантажить архів, розпакує його та поставить програму без <code>git</code>.
+            Найпростіше — запустіть команду <code>curl</code> вище прямо в терміналі нетбука: вона сама завантажить архів, розпакує його та встановить програму разом з <code>agy</code> без <code>git</code>.
           </p>
           <p>
-            Або перекиньте скачаний файл із телефону на нетбук (USB-кабель, флешка чи Telegram «Вибране») і запустіть <code>./install.sh</code> (або <code>sudo apt install -y ./n210-gemini_1.0.0_amd64.deb</code>).
+            Або перекиньте скачаний файл із телефону на нетбук (USB-кабель, флешка чи Telegram «Вибране») і запустіть <code>./install.sh</code> (або <code>sudo apt install -y ./n210-gemini_1.1.0_amd64.deb</code>).
+          </p>
+          <p>
+            Після першого входу через Google наступні запуски одразу відкривають 50/50 спліт у <code>tmux</code>: ліворуч Gemini (<code>agy</code>), праворуч живий <code>bash</code> (<kbd>F12</kbd> або <kbd>Ctrl+\</kbd> перемикає панелі).
           </p>
         </article>
       </div>
@@ -722,20 +731,20 @@
       <h2 class="section-title">Виміряно на реальній роботі</h2>
       <div class="stats-grid">
         <article class="stat-card">
+          <div class="stat-value">Без API</div>
+          <div class="stat-label">Вхід поштою Google через нативний <code>agy</code> (без Node.js)</div>
+        </article>
+        <article class="stat-card">
           <div class="stat-value">~74 КБ</div>
-          <div class="stat-label">Розмір бінарного файлу <code>n210-gemini</code></div>
+          <div class="stat-label">Нативний C11-бінарник <code>n210-gemini</code> для режиму <code>--api</code></div>
         </article>
         <article class="stat-card">
           <div class="stat-value">6.1 МБ</div>
-          <div class="stat-label">RSS памʼяті чату (~11 МБ разом із <code>tmux</code> + <code>bash</code>)</div>
-        </article>
-        <article class="stat-card">
-          <div class="stat-value">48 мс</div>
-          <div class="stat-label">Запуск до готовності обох панелей</div>
+          <div class="stat-label">RSS памʼяті в режимі <code>--api</code> (~11 МБ разом із <code>tmux</code> + <code>bash</code>)</div>
         </article>
         <article class="stat-card">
           <div class="stat-value">0.0%</div>
-          <div class="stat-label">Навантаження CPU у простої (нуль фонових циклів)</div>
+          <div class="stat-label">Навантаження CPU у простої (нуль фонових циклів у <code>--api</code>)</div>
         </article>
       </div>
     </section>
@@ -776,7 +785,7 @@ NAME       TYPE SIZE USED PRIO
     </section>
 
     <section class="section">
-      <h2 class="section-title">Керування з клавіатури (без миші)</h2>
+      <h2 class="section-title">Керування з клавіатури та команди</h2>
       <div class="table-wrap" id="keys-table-wrap">
         <table>
           <caption class="visually-hidden">Таблиця гарячих клавіш і слеш-команд n210-gemini</caption>
@@ -789,47 +798,55 @@ NAME       TYPE SIZE USED PRIO
           <tbody>
             <tr>
               <td><kbd>F12</kbd> або <kbd>Ctrl+\</kbd></td>
-              <td>Перемкнути фокус між чатом Gemini та терміналом</td>
+              <td><strong>Глобальне перемикання панелей</strong>: фокус між Gemini (ліворуч) та терміналом <code>bash</code> (праворуч) в обох режимах</td>
             </tr>
             <tr>
-              <td><kbd>F1</kbd> / <code>/help</code></td>
-              <td>Показати або сховати довідку гарячих клавіш</td>
+              <td><code>/model</code> · <code>/help</code> <small>(<code>agy</code>)</small></td>
+              <td>У режимі Google Sign-In: змінити модель Gemini (за замовч. <code>gemini-helium</code>) або показати довідку <code>agy</code></td>
             </tr>
             <tr>
-              <td><kbd>F2</kbd> / <code>/model</code></td>
-              <td>Змінити модель (<code>gemini-helium</code>, <code>gemini-4-neon</code>, <code>gemini-4-carbon</code>, <code>gemini-3.5-flash-lite</code>)</td>
+              <td><code>/clear</code> · <code>/logout</code> <small>(<code>agy</code>)</small></td>
+              <td>У режимі Google Sign-In: очистити діалог або вийти з облікового запису Google (<code>n210-gemini-launch --logout</code>)</td>
             </tr>
             <tr>
-              <td><kbd>F3</kbd> / <code>/grab [N]</code></td>
-              <td>Захопити останні N рядків виводу термінала в запит</td>
+              <td><code>n210-gemini-launch --api</code></td>
+              <td>Запустити ультралегкий C11-режим (6 МБ RAM, без <code>agy</code>) із <code>GEMINI_API_KEY</code></td>
             </tr>
             <tr>
-              <td><kbd>F4</kbd> / <code>/thoughts</code></td>
-              <td>Показати або приховати думки моделі (<code>thought_summary</code>)</td>
+              <td><kbd>F1</kbd> / <code>/help</code> <small>(<code>--api</code>)</small></td>
+              <td>Режим <code>--api</code> (C11): показати або сховати довідку гарячих клавіш</td>
             </tr>
             <tr>
-              <td><kbd>F5</kbd> / <code>/new</code></td>
-              <td>Почати новий діалог (очистити історію сесії)</td>
+              <td><kbd>F2</kbd> / <code>/model</code> <small>(<code>--api</code>)</small></td>
+              <td>Режим <code>--api</code> (C11): змінити модель (<code>gemini-helium</code>, <code>gemini-4-neon</code>, <code>gemini-4-carbon</code>, <code>gemini-3.5-flash-lite</code>)</td>
             </tr>
             <tr>
-              <td><kbd>F6</kbd> / <code>/send [N]</code></td>
-              <td>Вставити блок коду #N у термінал (безпечно, без Enter)</td>
+              <td><kbd>F3</kbd> / <code>/grab [N]</code> <small>(<code>--api</code>)</small></td>
+              <td>Режим <code>--api</code> (C11): захопити останні N рядків виводу термінала в запит</td>
             </tr>
             <tr>
-              <td><kbd>F7</kbd> / <code>/key</code></td>
-              <td>Ввести або змінити <code>GEMINI_API_KEY</code> (зберігається з правами <code>0600</code>)</td>
+              <td><kbd>F4</kbd> / <code>/thoughts</code> <small>(<code>--api</code>)</small></td>
+              <td>Режим <code>--api</code> (C11): показати або приховати думки моделі (<code>thought_summary</code>)</td>
             </tr>
             <tr>
-              <td><code>/run [N]</code></td>
-              <td>Вставити блок коду і виконати після підтвердження (<code>Enter</code> / <code>Esc</code>)</td>
+              <td><kbd>F5</kbd> / <code>/new</code> <small>(<code>--api</code>)</small></td>
+              <td>Режим <code>--api</code> (C11): почати новий діалог (очистити історію сесії)</td>
             </tr>
             <tr>
-              <td><code>/explain [N]</code></td>
-              <td>Забрати останні рядки термінала й одразу попросити Gemini пояснити помилку</td>
+              <td><kbd>F6</kbd> / <code>/send [N]</code> <small>(<code>--api</code>)</small></td>
+              <td>Режим <code>--api</code> (C11): вставити блок коду #N у термінал (безпечно, без Enter)</td>
             </tr>
             <tr>
-              <td><kbd>Esc</kbd> · <kbd>F10</kbd></td>
-              <td>Зупинити генерацію (<code>Esc</code>) · Вийти з програми (<code>F10</code>)</td>
+              <td><kbd>F7</kbd> / <code>/key</code> <small>(<code>--api</code>)</small></td>
+              <td>Режим <code>--api</code> (C11): ввести або змінити <code>GEMINI_API_KEY</code> (зберігається з правами <code>0600</code>)</td>
+            </tr>
+            <tr>
+              <td><code>/run [N]</code> · <code>/explain [N]</code> <small>(<code>--api</code>)</small></td>
+              <td>Режим <code>--api</code> (C11): виконати блок коду після підтвердження (<code>Enter</code> / <code>Esc</code>) або пояснити помилку з термінала</td>
+            </tr>
+            <tr>
+              <td><kbd>Esc</kbd> · <kbd>F10</kbd> <small>(<code>--api</code>)</small></td>
+              <td>Режим <code>--api</code> (C11): зупинити генерацію (<code>Esc</code>) · Вийти з програми (<code>F10</code>)</td>
             </tr>
           </tbody>
         </table>
@@ -838,7 +855,7 @@ NAME       TYPE SIZE USED PRIO
 
     <footer>
       <p>
-        Зібрано для Samsung N210 (antiX-26.1 / Debian 13 Trixie / IceWM 4.1.0) ·
+        n210-gemini v1.1.0 для Samsung N210 (antiX-26.1 / Debian 13 Trixie / IceWM 4.1.0) ·
         <a href="https://github.com/joncarterisaman-source/n210-gemini">GitHub: joncarterisaman-source/n210-gemini</a> ·
         <a href="./downloads/">Завантаження</a>
       </p>
@@ -854,8 +871,8 @@ NAME       TYPE SIZE USED PRIO
 
       if (cmd && (window.location.protocol === "https:" ||
           (window.location.protocol === "http:" && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname)))) {
-        const pkgUrl = new URL("./downloads/n210-gemini-1.0.0.tar.gz", window.location.href).href;
-        cmd.textContent = "curl -sLO " + pkgUrl + " && tar -xzf n210-gemini-1.0.0.tar.gz && cd n210-gemini-1.0.0 && ./install.sh";
+        const pkgUrl = new URL("./downloads/n210-gemini-1.1.0.tar.gz", window.location.href).href;
+        cmd.textContent = "curl -sLO " + pkgUrl + " && tar -xzf n210-gemini-1.1.0.tar.gz && cd n210-gemini-1.1.0 && ./install.sh";
       }
 
       if (tableWrap) {

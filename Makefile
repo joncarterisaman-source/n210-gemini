@@ -26,7 +26,7 @@ APP_OBJS := $(APP_SRCS:.c=.o)
 TEST_SRCS := tests/unit_tests.c
 TEST_OBJS := $(TEST_SRCS:.c=.o)
 
-.PHONY: all strip test e2e install uninstall clean
+.PHONY: all strip test e2e test-google install uninstall clean
 
 all: $(TARGET)
 
@@ -51,22 +51,37 @@ test: $(TEST_BIN)
 e2e: $(TARGET)
 	python3 tests/e2e_tmux_test.py
 
+test-google: $(TARGET)
+	sh tests/e2e_google_mode_test.sh
+
 install: $(TARGET)
-	install -d $(DESTDIR)$(BINDIR)
-	install -d $(DESTDIR)$(DATADIR)
-	install -d $(DESTDIR)$(APPDIR)
-	install -m 0755 $(TARGET) $(DESTDIR)$(BINDIR)/$(TARGET)
-	install -m 0755 packaging/n210-gemini-launch $(DESTDIR)$(BINDIR)/n210-gemini-launch
-	install -m 0644 packaging/tmux.conf $(DESTDIR)$(DATADIR)/tmux.conf
-	install -m 0644 packaging/icewm-winoptions.snippet $(DESTDIR)$(DATADIR)/icewm-winoptions.snippet
-	sed "s|^Exec=.*|Exec=$(BINDIR)/n210-gemini-launch|" packaging/n210-gemini.desktop > $(DESTDIR)$(APPDIR)/n210-gemini.desktop
-	chmod 0644 $(DESTDIR)$(APPDIR)/n210-gemini.desktop
+	install -d "$(DESTDIR)$(BINDIR)"
+	install -d "$(DESTDIR)$(DATADIR)"
+	install -d "$(DESTDIR)$(APPDIR)"
+	install -m 0755 $(TARGET) "$(DESTDIR)$(BINDIR)/$(TARGET)"
+	install -m 0755 packaging/n210-gemini-google "$(DESTDIR)$(BINDIR)/n210-gemini-google"
+	install -m 0755 packaging/n210-gemini-launch "$(DESTDIR)$(BINDIR)/n210-gemini-launch"
+	install -m 0644 packaging/tmux.conf "$(DESTDIR)$(DATADIR)/tmux.conf"
+	install -m 0644 packaging/icewm-winoptions.snippet "$(DESTDIR)$(DATADIR)/icewm-winoptions.snippet"
+	N210_BIN="$(BINDIR)/n210-gemini-launch" awk ' \
+		BEGIN { \
+			b = ENVIRON["N210_BIN"]; \
+			if (b ~ /[ \t"'\''\\$$&|;<>()]/) { \
+				gsub(/\\/, "\\\\", b); \
+				gsub(/"/, "\\\"", b); \
+				b = "\"" b "\""; \
+			} \
+		} \
+		/^Exec=/ { print "Exec=" b; next } \
+		{ print }' packaging/n210-gemini.desktop > "$(DESTDIR)$(APPDIR)/n210-gemini.desktop"
+	chmod 0644 "$(DESTDIR)$(APPDIR)/n210-gemini.desktop"
 
 uninstall:
-	rm -f $(DESTDIR)$(BINDIR)/$(TARGET)
-	rm -f $(DESTDIR)$(BINDIR)/n210-gemini-launch
-	rm -f $(DESTDIR)$(APPDIR)/n210-gemini.desktop
-	rm -rf $(DESTDIR)$(DATADIR)
+	rm -f "$(DESTDIR)$(BINDIR)/$(TARGET)"
+	rm -f "$(DESTDIR)$(BINDIR)/n210-gemini-google"
+	rm -f "$(DESTDIR)$(BINDIR)/n210-gemini-launch"
+	rm -f "$(DESTDIR)$(APPDIR)/n210-gemini.desktop"
+	rm -rf "$(DESTDIR)$(DATADIR)"
 
 clean:
 	rm -f $(APP_OBJS) $(TEST_OBJS) $(TARGET) $(TEST_BIN)
